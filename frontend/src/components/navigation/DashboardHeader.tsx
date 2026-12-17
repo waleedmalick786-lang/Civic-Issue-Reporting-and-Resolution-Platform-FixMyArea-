@@ -4,9 +4,10 @@ import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
-import { UserRole } from '@/types';
+import { UserRole, NotificationItem } from '@/types';
 import { Bell, Search, Menu, UserCheck, Shield, HardHat, User as UserIcon } from 'lucide-react';
-import { MOCK_NOTIFICATIONS } from '@/mock-data';
+import { notificationService } from '@/services/notificationService';
+import { startSignalRConnection } from '@/services/signalrService';
 
 interface DashboardHeaderProps {
   onMobileMenuToggle?: () => void;
@@ -14,15 +15,43 @@ interface DashboardHeaderProps {
 
 export const DashboardHeader: React.FC<DashboardHeaderProps> = ({ onMobileMenuToggle }) => {
   const router = useRouter();
-  const { currentUser, role, loginAsRole } = useAuth();
+  const { currentUser, role, loginAsRole, isAuthenticated } = useAuth();
   const [showNotifications, setShowNotifications] = useState(false);
   const [mounted, setMounted] = useState(false);
-  const unreadCount = MOCK_NOTIFICATIONS.filter((n) => !n.isRead).length;
+
+  const [notifications, setNotifications] = useState<NotificationItem[]>([]);
+  const [unreadCount, setUnreadCount] = useState(0);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setMounted(true);
   }, []);
+
+  // Fetch initial notifications & initialize SignalR connection
+  useEffect(() => {
+    async function initNotifications() {
+      if (!isAuthenticated) return;
+
+      try {
+        const items = await notificationService.getNotifications();
+        const count = await notificationService.getUnreadCount();
+        setNotifications(items);
+        setUnreadCount(count);
+
+        // Start SignalR Hub connection with live event listener
+        await startSignalRConnection((newNotification) => {
+          setNotifications((prev) => [newNotification, ...prev]);
+          setUnreadCount((prev) => prev + 1);
+        });
+      } catch {
+        // Fallback gracefully
+      }
+    }
+
+    if (mounted && isAuthenticated) {
+      initNotifications();
+    }
+  }, [mounted, isAuthenticated]);
 
   const rolesList: { role: UserRole; label: string; icon: React.ElementType }[] = [
     { role: 'Citizen', label: 'Citizen', icon: UserIcon },
@@ -133,13 +162,17 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({ onMobileMenuTo
                 </Link>
               </div>
               <div className="space-y-2.5 max-h-64 overflow-y-auto">
-                {MOCK_NOTIFICATIONS.map((n) => (
-                  <div key={n.id} className="p-2.5 rounded-xl bg-slate-50 border border-slate-100 text-xs">
-                    <p className="font-semibold text-slate-800 mb-0.5">{n.title}</p>
-                    <p className="text-slate-600 line-clamp-2">{n.message}</p>
-                    <span className="text-[10px] text-slate-400 mt-1 block">{n.createdAt}</span>
-                  </div>
-                ))}
+                {notifications.length === 0 ? (
+                  <p className="text-xs text-slate-500 italic text-center py-4">No notifications yet.</p>
+                ) : (
+                  notifications.map((n) => (
+                    <div key={n.id} className="p-2.5 rounded-xl bg-slate-50 border border-slate-100 text-xs">
+                      <p className="font-semibold text-slate-800 mb-0.5">{n.title}</p>
+                      <p className="text-slate-600 line-clamp-2">{n.message}</p>
+                      <span className="text-[10px] text-slate-400 mt-1 block">{n.createdAt}</span>
+                    </div>
+                  ))
+                )}
               </div>
             </div>
           )}
