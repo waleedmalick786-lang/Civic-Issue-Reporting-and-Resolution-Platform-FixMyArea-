@@ -23,7 +23,7 @@ public class WorkerWorkflowController : ControllerBase
     /// Retrieve assigned tasks for the authenticated field worker.
     /// </summary>
     [HttpGet("worker/my-tasks")]
-    [Authorize(Roles = "FieldWorker,SuperAdmin")]
+    [Authorize(Roles = "FieldWorker")]
     [ProducesResponseType(typeof(IEnumerable<IssueDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
@@ -44,7 +44,7 @@ public class WorkerWorkflowController : ControllerBase
     /// Update work status and crew progress notes on assigned task.
     /// </summary>
     [HttpPost("issues/{id:guid}/progress")]
-    [Authorize(Roles = "FieldWorker,SuperAdmin")]
+    [Authorize(Roles = "FieldWorker")]
     [ProducesResponseType(typeof(IssueDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
@@ -52,7 +52,6 @@ public class WorkerWorkflowController : ControllerBase
     public async Task<IActionResult> UpdateProgress(Guid id, [FromBody] UpdateTaskProgressDto dto)
     {
         var workerUserId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-        var isSuperAdmin = User.IsInRole("SuperAdmin");
 
         if (string.IsNullOrEmpty(workerUserId))
         {
@@ -61,7 +60,7 @@ public class WorkerWorkflowController : ControllerBase
 
         try
         {
-            var updated = await _workerService.UpdateTaskProgressAsync(id, workerUserId, isSuperAdmin, dto);
+            var updated = await _workerService.UpdateTaskProgressAsync(id, workerUserId, false, dto);
             return Ok(updated);
         }
         catch (UnauthorizedAccessException ex)
@@ -83,7 +82,7 @@ public class WorkerWorkflowController : ControllerBase
     /// Submit evidence photo proof (Base64) and completion notes to resolve task.
     /// </summary>
     [HttpPost("issues/{id:guid}/evidence")]
-    [Authorize(Roles = "FieldWorker,SuperAdmin")]
+    [Authorize(Roles = "FieldWorker")]
     [Consumes("application/json")]
     [ProducesResponseType(typeof(IssueDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -92,7 +91,6 @@ public class WorkerWorkflowController : ControllerBase
     public async Task<IActionResult> SubmitEvidenceJson(Guid id, [FromBody] SubmitTaskEvidenceDto dto)
     {
         var workerUserId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-        var isSuperAdmin = User.IsInRole("SuperAdmin");
 
         if (string.IsNullOrEmpty(workerUserId))
         {
@@ -101,7 +99,7 @@ public class WorkerWorkflowController : ControllerBase
 
         try
         {
-            var resolved = await _workerService.SubmitTaskEvidenceAsync(id, workerUserId, isSuperAdmin, dto);
+            var resolved = await _workerService.SubmitTaskEvidenceAsync(id, workerUserId, false, dto);
             return Ok(resolved);
         }
         catch (UnauthorizedAccessException ex)
@@ -127,7 +125,7 @@ public class WorkerWorkflowController : ControllerBase
     /// Submit evidence photo proof (IFormFile) and completion notes to resolve task.
     /// </summary>
     [HttpPost("issues/{id:guid}/evidence/upload")]
-    [Authorize(Roles = "FieldWorker,SuperAdmin")]
+    [Authorize(Roles = "FieldWorker")]
     [Consumes("multipart/form-data")]
     [ProducesResponseType(typeof(IssueDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -136,7 +134,6 @@ public class WorkerWorkflowController : ControllerBase
     public async Task<IActionResult> SubmitEvidenceForm(Guid id, [FromForm] SubmitTaskEvidenceDto dto)
     {
         var workerUserId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-        var isSuperAdmin = User.IsInRole("SuperAdmin");
 
         if (string.IsNullOrEmpty(workerUserId))
         {
@@ -145,7 +142,7 @@ public class WorkerWorkflowController : ControllerBase
 
         try
         {
-            var resolved = await _workerService.SubmitTaskEvidenceAsync(id, workerUserId, isSuperAdmin, dto);
+            var resolved = await _workerService.SubmitTaskEvidenceAsync(id, workerUserId, false, dto);
             return Ok(resolved);
         }
         catch (UnauthorizedAccessException ex)
@@ -171,7 +168,7 @@ public class WorkerWorkflowController : ControllerBase
     /// Retrieve completed/resolved task history archive for field worker.
     /// </summary>
     [HttpGet("worker/history")]
-    [Authorize(Roles = "FieldWorker,SuperAdmin")]
+    [Authorize(Roles = "FieldWorker")]
     [ProducesResponseType(typeof(IEnumerable<IssueDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
