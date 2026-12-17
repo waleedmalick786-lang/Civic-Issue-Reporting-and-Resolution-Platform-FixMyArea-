@@ -247,23 +247,26 @@ public class IssueService : IIssueService
             var year = DateTime.UtcNow.Year;
             var prefix = $"FMA-{year}-";
 
-            var maxTracking = await _context.Issues
+            var trackingNumbers = await _context.Issues
                 .Where(i => i.TrackingNumber.StartsWith(prefix))
                 .Select(i => i.TrackingNumber)
-                .OrderByDescending(t => t)
-                .FirstOrDefaultAsync();
+                .ToListAsync();
 
-            int nextSequence = 1;
-            if (!string.IsNullOrEmpty(maxTracking) && maxTracking.Length >= 13)
+            int maxSeq = 0;
+            foreach (var t in trackingNumbers)
             {
-                var numberPart = maxTracking.Substring(prefix.Length);
-                if (int.TryParse(numberPart, out var lastNum))
+                if (!string.IsNullOrEmpty(t) && t.Length >= prefix.Length)
                 {
-                    nextSequence = lastNum + 1;
+                    var numPart = t.Substring(prefix.Length);
+                    if (int.TryParse(numPart, out var num) && num > maxSeq)
+                    {
+                        maxSeq = num;
+                    }
                 }
             }
 
-            return $"{prefix}{nextSequence:D4}";
+            int nextSeq = maxSeq + 1;
+            return $"{prefix}{nextSeq:D4}";
         }
         finally
         {
