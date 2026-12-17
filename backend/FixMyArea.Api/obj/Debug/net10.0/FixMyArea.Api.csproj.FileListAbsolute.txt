@@ -169,6 +169,3 @@ D:\WEB Eng\FixMyArea\backend\FixMyArea.Api\bin\Debug\net10.0\runtimes\win\lib\ne
 D:\WEB Eng\FixMyArea\backend\FixMyArea.Api\bin\Debug\net10.0\FixMyArea.Api.staticwebassets.runtime.json
 D:\WEB Eng\FixMyArea\backend\FixMyArea.Api\bin\Debug\net10.0\Microsoft.AspNetCore.Authentication.JwtBearer.dll
 D:\WEB Eng\FixMyArea\backend\FixMyArea.Api\bin\Debug\net10.0\Microsoft.AspNetCore.Identity.EntityFrameworkCore.dll
-D:\WEB Eng\FixMyArea\backend\FixMyArea.Api\bin\Debug\net10.0\Swashbuckle.AspNetCore.Swagger.dll
-D:\WEB Eng\FixMyArea\backend\FixMyArea.Api\bin\Debug\net10.0\Swashbuckle.AspNetCore.SwaggerGen.dll
-D:\WEB Eng\FixMyArea\backend\FixMyArea.Api\bin\Debug\net10.0\Swashbuckle.AspNetCore.SwaggerUI.dll

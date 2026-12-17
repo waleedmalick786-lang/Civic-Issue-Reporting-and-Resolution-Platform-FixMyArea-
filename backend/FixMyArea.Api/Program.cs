@@ -1,7 +1,13 @@
+using System.Text;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.IdentityModel.Tokens;
 using FixMyArea.Api.Data;
+using FixMyArea.Api.Helpers;
+using FixMyArea.Api.Interfaces;
 using FixMyArea.Api.Models.User;
+using FixMyArea.Api.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -25,6 +31,35 @@ builder.Services.AddIdentity<ApplicationUser, IdentityRole>(options =>
 .AddEntityFrameworkStores<ApplicationDbContext>()
 .AddDefaultTokenProviders();
 
+// Bind JwtSettings
+var jwtSettingsSection = builder.Configuration.GetSection(JwtSettings.SectionName);
+builder.Services.Configure<JwtSettings>(jwtSettingsSection);
+var jwtSettings = jwtSettingsSection.Get<JwtSettings>() 
+    ?? throw new InvalidOperationException("JwtSettings section is missing in appsettings.json.");
+
+// Configure JWT Authentication
+builder.Services.AddAuthentication(options =>
+{
+    options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
+    options.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
+})
+.AddJwtBearer(options =>
+{
+    options.TokenValidationParameters = new TokenValidationParameters
+    {
+        ValidateIssuer = true,
+        ValidateAudience = true,
+        ValidateLifetime = true,
+        ValidateIssuerSigningKey = true,
+        ValidIssuer = jwtSettings.Issuer,
+        ValidAudience = jwtSettings.Audience,
+        IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtSettings.Secret))
+    };
+});
+
+// Register Application Services
+builder.Services.AddScoped<IAuthService, AuthService>();
+
 // Add Controllers & Native .NET 10 OpenAPI
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();
@@ -43,7 +78,22 @@ builder.Services.AddCors(options =>
 
 var app = builder.Build();
 
-// Enable OpenAPI Endpoint in Development
+// Seed Roles and SuperAdmin user
+using (var scope = app.Services.CreateScope())
+{
+    var services = scope.ServiceProvider;
+    try
+    {
+        await DbSeeder.SeedRolesAndAdminAsync(services);
+    }
+    catch (Exception ex)
+    {
+        var logger = services.GetRequiredService<ILogger<Program>>();
+        logger.LogError(ex, "An error occurred while seeding Identity roles.");
+    }
+}
+
+// Enable Native OpenAPI Document in Development
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
@@ -66,7 +116,7 @@ app.MapGet("/api/test", () =>
         message = "FixMyArea Backend Web API is Running!",
         status = "Success",
         project = "FixMyArea",
-        phase = "Phase 2 - Database Design & Entities",
+        phase = "Phase 3 - Authentication & JWT Services",
         timestamp = DateTime.UtcNow
     });
 });
