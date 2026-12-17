@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using FixMyArea.Api.Data;
 using FixMyArea.Api.DTOs.Comments;
+using FixMyArea.Api.Enums;
 using FixMyArea.Api.Interfaces;
 using FixMyArea.Api.Models.Comment;
 using FixMyArea.Api.Models.User;
@@ -12,11 +13,16 @@ public class CommentService : ICommentService
 {
     private readonly ApplicationDbContext _context;
     private readonly UserManager<ApplicationUser> _userManager;
+    private readonly INotificationService _notificationService;
 
-    public CommentService(ApplicationDbContext context, UserManager<ApplicationUser> userManager)
+    public CommentService(
+        ApplicationDbContext context,
+        UserManager<ApplicationUser> userManager,
+        INotificationService notificationService)
     {
         _context = context;
         _userManager = userManager;
+        _notificationService = notificationService;
     }
 
     public async Task<IEnumerable<CommentDto>> GetIssueCommentsAsync(Guid issueId)
@@ -65,6 +71,37 @@ public class CommentService : ICommentService
 
         _context.IssueComments.Add(comment);
         await _context.SaveChangesAsync();
+
+        // Trigger Notification: Notify issue owner or assigned worker (excluding commenter)
+        try
+        {
+            // If commenter is staff, notify original citizen
+            if (userId != issue.CitizenId)
+            {
+                await _notificationService.CreateAndSendNotificationAsync(
+                    issue.CitizenId,
+                    $"New Comment on {issue.TrackingNumber}",
+                    $"{user.FullName} ({primaryRole}) commented: '{dto.CommentText}'",
+                    NotificationType.Info,
+                    issue.Id
+                );
+            }
+            // If commenter is citizen and worker is assigned, notify worker
+            else if (!string.IsNullOrEmpty(issue.AssignedWorkerId) && userId != issue.AssignedWorkerId)
+            {
+                await _notificationService.CreateAndSendNotificationAsync(
+                    issue.AssignedWorkerId,
+                    $"Citizen Comment on {issue.TrackingNumber}",
+                    $"{user.FullName} commented: '{dto.CommentText}'",
+                    NotificationType.Info,
+                    issue.Id
+                );
+            }
+        }
+        catch
+        {
+            // Ignore notification failure
+        }
 
         return MapToDto(comment);
     }

@@ -15,11 +15,16 @@ public class DepartmentWorkflowService : IDepartmentWorkflowService
 {
     private readonly ApplicationDbContext _context;
     private readonly UserManager<ApplicationUser> _userManager;
+    private readonly INotificationService _notificationService;
 
-    public DepartmentWorkflowService(ApplicationDbContext context, UserManager<ApplicationUser> userManager)
+    public DepartmentWorkflowService(
+        ApplicationDbContext context,
+        UserManager<ApplicationUser> userManager,
+        INotificationService notificationService)
     {
         _context = context;
         _userManager = userManager;
+        _notificationService = notificationService;
     }
 
     public async Task<IEnumerable<IssueDto>> GetIncomingDepartmentIssuesAsync(string officerUserId, bool isSuperAdmin)
@@ -103,6 +108,22 @@ public class DepartmentWorkflowService : IDepartmentWorkflowService
 
         await _context.SaveChangesAsync();
 
+        // Notification: Notify original citizen about approval
+        try
+        {
+            await _notificationService.CreateAndSendNotificationAsync(
+                issue.CitizenId,
+                $"Complaint Approved: {issue.TrackingNumber}",
+                $"Your report '{issue.Title}' has been reviewed and approved for worker assignment.",
+                NotificationType.Success,
+                issue.Id
+            );
+        }
+        catch
+        {
+            // Ignore notification failure
+        }
+
         return MapToDto(issue, officerUserId);
     }
 
@@ -146,6 +167,23 @@ public class DepartmentWorkflowService : IDepartmentWorkflowService
         });
 
         await _context.SaveChangesAsync();
+
+        // Notification: Notify citizen about rejection
+        try
+        {
+            await _notificationService.CreateAndSendNotificationAsync(
+                issue.CitizenId,
+                $"Complaint Status Update: {issue.TrackingNumber}",
+                $"Your report '{issue.Title}' was rejected. Reason: {dto.RejectionReason}",
+                NotificationType.Warning,
+                issue.Id
+            );
+        }
+        catch
+        {
+            // Ignore notification failure
+        }
+
         return MapToDto(issue, officerUserId);
     }
 
@@ -218,6 +256,24 @@ public class DepartmentWorkflowService : IDepartmentWorkflowService
         });
 
         await _context.SaveChangesAsync();
+
+        // Notification: Notify assigned worker
+        try
+        {
+            await _notificationService.CreateAndSendNotificationAsync(
+                worker.Id,
+                $"New Task Assigned: {issue.TrackingNumber}",
+                $"You have been assigned to repair '{issue.Title}' at '{issue.Address}'.",
+                NotificationType.Alert,
+                issue.Id,
+                $"/worker/task-details?id={issue.Id}"
+            );
+        }
+        catch
+        {
+            // Ignore notification failure
+        }
+
         return MapToDto(issue, officerUserId);
     }
 
@@ -281,7 +337,7 @@ public class DepartmentWorkflowService : IDepartmentWorkflowService
             RejectionReason = issue.RejectionReason,
             UpvotesCount = issue.Votes?.Count ?? 0,
             HasUpvoted = !string.IsNullOrEmpty(currentUserId) && (issue.Votes?.Any(v => v.CitizenId == currentUserId) ?? false),
-            Images = issue.Images.Select(img => img.ImagePath).ToList(),
+            Images = issue.Images?.Select(img => img.ImagePath).ToList() ?? new List<string>(),
             CreatedAt = issue.CreatedAt,
             UpdatedAt = issue.UpdatedAt,
             ResolvedAt = issue.ResolvedAt

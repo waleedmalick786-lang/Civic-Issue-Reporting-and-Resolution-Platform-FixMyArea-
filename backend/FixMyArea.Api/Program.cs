@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using FixMyArea.Api.Data;
 using FixMyArea.Api.Helpers;
+using FixMyArea.Api.Hubs;
 using FixMyArea.Api.Interfaces;
 using FixMyArea.Api.Models.User;
 using FixMyArea.Api.Services;
@@ -37,7 +38,7 @@ builder.Services.Configure<JwtSettings>(jwtSettingsSection);
 var jwtSettings = jwtSettingsSection.Get<JwtSettings>() 
     ?? throw new InvalidOperationException("JwtSettings section is missing in appsettings.json.");
 
-// Configure JWT Authentication
+// Configure JWT Authentication (with SignalR Query String Token Support)
 builder.Services.AddAuthentication(options =>
 {
     options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
@@ -55,6 +56,21 @@ builder.Services.AddAuthentication(options =>
         ValidAudience = jwtSettings.Audience,
         IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtSettings.Secret))
     };
+
+    // Extract access_token query parameter for SignalR connections
+    options.Events = new JwtBearerEvents
+    {
+        OnMessageReceived = context =>
+        {
+            var accessToken = context.Request.Query["access_token"];
+            var path = context.HttpContext.Request.Path;
+            if (!string.IsNullOrEmpty(accessToken) && path.StartsWithSegments("/hubs"))
+            {
+                context.Token = accessToken;
+            }
+            return Task.CompletedTask;
+        }
+    };
 });
 
 // Register Application Services
@@ -68,10 +84,12 @@ builder.Services.AddScoped<IWorkerWorkflowService, WorkerWorkflowService>();
 builder.Services.AddScoped<ICommentService, CommentService>();
 builder.Services.AddScoped<IVoteService, VoteService>();
 builder.Services.AddScoped<IFeedbackService, FeedbackService>();
+builder.Services.AddScoped<INotificationService, NotificationService>();
 
-// Add Controllers & Native .NET 10 OpenAPI
+// Add Controllers, Native .NET 10 OpenAPI & SignalR
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();
+builder.Services.AddSignalR();
 
 // Configure CORS for Next.js Frontend Development
 builder.Services.AddCors(options =>
@@ -117,6 +135,9 @@ app.UseAuthorization();
 
 app.MapControllers();
 
+// Map SignalR Notification Hub Endpoint
+app.MapHub<NotificationHub>("/hubs/notifications");
+
 // Diagnostic Test Endpoint
 app.MapGet("/api/test", () =>
 {
@@ -125,7 +146,7 @@ app.MapGet("/api/test", () =>
         message = "FixMyArea Backend Web API is Running!",
         status = "Success",
         project = "FixMyArea",
-        phase = "Phase 8 - Citizen Interaction APIs",
+        phase = "Phase 9 - Notifications & SignalR Real-time Updates",
         timestamp = DateTime.UtcNow
     });
 });

@@ -12,12 +12,17 @@ public class IssueService : IIssueService
 {
     private readonly ApplicationDbContext _context;
     private readonly IFileStorageService _fileStorageService;
+    private readonly INotificationService _notificationService;
     private static readonly SemaphoreSlim _trackingNumberLock = new SemaphoreSlim(1, 1);
 
-    public IssueService(ApplicationDbContext context, IFileStorageService fileStorageService)
+    public IssueService(
+        ApplicationDbContext context,
+        IFileStorageService fileStorageService,
+        INotificationService notificationService)
     {
         _context = context;
         _fileStorageService = fileStorageService;
+        _notificationService = notificationService;
     }
 
     public async Task<IEnumerable<IssueDto>> GetIssuesAsync(
@@ -175,11 +180,27 @@ public class IssueService : IIssueService
             {
                 _context.Issues.Add(issue);
                 await _context.SaveChangesAsync();
+
+                // Trigger Notification: Send confirmation to submitting Citizen
+                try
+                {
+                    await _notificationService.CreateAndSendNotificationAsync(
+                        citizenId,
+                        $"Report Submitted: {issue.TrackingNumber}",
+                        $"Your complaint '{issue.Title}' has been registered and is pending department review.",
+                        NotificationType.Info,
+                        issue.Id
+                    );
+                }
+                catch
+                {
+                    // Ignore notification delivery failure to keep business operation successful
+                }
+
                 return MapToDto(issue, citizenId);
             }
             catch (DbUpdateException) when (attempt < maxRetries)
             {
-                // Unique constraint violation on TrackingNumber due to concurrent insert; retry next sequence
                 _context.Entry(issue).State = EntityState.Detached;
             }
         }
@@ -276,7 +297,7 @@ public class IssueService : IIssueService
             RejectionReason = issue.RejectionReason,
             UpvotesCount = issue.Votes?.Count ?? 0,
             HasUpvoted = !string.IsNullOrEmpty(currentUserId) && (issue.Votes?.Any(v => v.CitizenId == currentUserId) ?? false),
-            Images = issue.Images.Select(img => img.ImagePath).ToList(),
+            Images = issue.Images?.Select(img => img.ImagePath).ToList() ?? new List<string>(),
             CreatedAt = issue.CreatedAt,
             UpdatedAt = issue.UpdatedAt,
             ResolvedAt = issue.ResolvedAt

@@ -13,11 +13,16 @@ public class WorkerWorkflowService : IWorkerWorkflowService
 {
     private readonly ApplicationDbContext _context;
     private readonly IFileStorageService _fileStorageService;
+    private readonly INotificationService _notificationService;
 
-    public WorkerWorkflowService(ApplicationDbContext context, IFileStorageService fileStorageService)
+    public WorkerWorkflowService(
+        ApplicationDbContext context,
+        IFileStorageService fileStorageService,
+        INotificationService notificationService)
     {
         _context = context;
         _fileStorageService = fileStorageService;
+        _notificationService = notificationService;
     }
 
     public async Task<IEnumerable<IssueDto>> GetAssignedWorkerTasksAsync(string workerUserId)
@@ -71,6 +76,23 @@ public class WorkerWorkflowService : IWorkerWorkflowService
         });
 
         await _context.SaveChangesAsync();
+
+        // Notification: Notify original citizen
+        try
+        {
+            await _notificationService.CreateAndSendNotificationAsync(
+                issue.CitizenId,
+                $"Status Update: {issue.TrackingNumber}",
+                $"Field worker updated status to '{dto.Status}'. Notes: {dto.Notes}",
+                NotificationType.Info,
+                issue.Id
+            );
+        }
+        catch
+        {
+            // Ignore notification error
+        }
+
         return MapToDto(issue, workerUserId);
     }
 
@@ -116,7 +138,6 @@ public class WorkerWorkflowService : IWorkerWorkflowService
 
         if (string.IsNullOrEmpty(beforePath) && string.IsNullOrEmpty(afterPath))
         {
-            // Security Mandate 3: Issue MUST NOT become Resolved unless evidence has been successfully saved
             throw new ArgumentException("At least one valid resolution evidence photo (before or after repair) is required to resolve a task.");
         }
 
@@ -166,6 +187,24 @@ public class WorkerWorkflowService : IWorkerWorkflowService
         });
 
         await _context.SaveChangesAsync();
+
+        // Notification: Notify original citizen that issue is Resolved
+        try
+        {
+            await _notificationService.CreateAndSendNotificationAsync(
+                issue.CitizenId,
+                $"Issue Resolved! {issue.TrackingNumber}",
+                $"Your reported issue '{issue.Title}' has been fixed with photo evidence proof. Click to view details and provide rating feedback.",
+                NotificationType.Success,
+                issue.Id,
+                $"/citizen/my-reports/{issue.Id}"
+            );
+        }
+        catch
+        {
+            // Ignore notification failure
+        }
+
         return MapToDto(issue, workerUserId);
     }
 
