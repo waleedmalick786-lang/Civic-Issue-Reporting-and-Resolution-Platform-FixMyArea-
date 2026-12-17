@@ -25,16 +25,24 @@ export function getSignalRConnection(): signalR.HubConnection | null {
 }
 
 export async function startSignalRConnection(
-  onNotificationReceived?: (notification: NotificationItem) => void
+  onNotificationReceived?: (notification: NotificationItem) => void,
+  onReconnectedRefresh?: () => void
 ): Promise<signalR.HubConnection | null> {
   const connection = getSignalRConnection();
   if (!connection) return null;
+
+  // Add automatic reconnection event listener
+  if (onReconnectedRefresh) {
+    connection.onreconnected(() => {
+      onReconnectedRefresh();
+    });
+  }
 
   if (connection.state === signalR.HubConnectionState.Disconnected) {
     try {
       await connection.start();
     } catch {
-      // SignalR connection error handled safely without crashing app
+      // Connection attempt handled safely
     }
   }
 
@@ -64,7 +72,7 @@ export async function stopSignalRConnection(): Promise<void> {
         await hubConnection.stop();
       }
     } catch {
-      // Catch stop errors
+      // Ignore stop errors
     } finally {
       hubConnection = null;
     }

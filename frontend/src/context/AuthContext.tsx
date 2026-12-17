@@ -3,6 +3,7 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import { User, UserRole } from '@/types';
 import { authService } from '@/services/authService';
+import { stopSignalRConnection } from '@/services/signalrService';
 import { MOCK_USERS } from '@/mock-data';
 
 interface AuthContextType {
@@ -115,6 +116,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const logout = () => {
     setCurrentUser(null);
     setRole(null);
+    stopSignalRConnection();
     if (typeof window !== 'undefined') {
       localStorage.removeItem('fixmyarea_jwt_token');
       localStorage.removeItem(USER_STORAGE_KEY);
