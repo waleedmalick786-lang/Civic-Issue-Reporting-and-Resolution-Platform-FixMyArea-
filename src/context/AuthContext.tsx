@@ -1,6 +1,6 @@
 'use client';
 
-import React, { createContext, useContext, useState, ReactNode } from 'react';
+import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import { User, UserRole } from '@/types';
 import { MOCK_USERS } from '@/mock-data';
 
@@ -19,32 +19,33 @@ const ROLE_STORAGE_KEY = 'fixmyarea_demo_role_v1';
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
-  // Lazy initializers compute state once on client mount without set-state-in-effect
-  const [currentUser, setCurrentUser] = useState<User | null>(() => {
+  // Initialize as null so initial SSR and initial Client hydration HTML match 100%
+  const [currentUser, setCurrentUser] = useState<User | null>(null);
+  const [role, setRole] = useState<UserRole | null>(null);
+  const [isInitialized, setIsInitialized] = useState(false);
+
+  // Restore saved auth from localStorage after initial client mount
+  useEffect(() => {
     if (typeof window !== 'undefined') {
       try {
         const savedUser = localStorage.getItem(USER_STORAGE_KEY);
-        return savedUser ? JSON.parse(savedUser) : null;
-      } catch {
-        return null;
-      }
-    }
-    return null;
-  });
-
-  const [role, setRole] = useState<UserRole | null>(() => {
-    if (typeof window !== 'undefined') {
-      try {
         const savedRole = localStorage.getItem(ROLE_STORAGE_KEY) as UserRole | null;
-        return savedRole || null;
+
+        if (savedUser && savedRole) {
+          const parsed = JSON.parse(savedUser);
+          // eslint-disable-next-line react-hooks/set-state-in-effect
+          setCurrentUser(parsed);
+          // eslint-disable-next-line react-hooks/set-state-in-effect
+          setRole(savedRole);
+        }
       } catch {
-        return null;
+        // Fallback gracefully
+      } finally {
+        // eslint-disable-next-line react-hooks/set-state-in-effect
+        setIsInitialized(true);
       }
     }
-    return null;
-  });
-
-  const [isInitialized] = useState<boolean>(() => typeof window !== 'undefined');
+  }, []);
 
   const loginAsRole = (selectedRole: UserRole): User | null => {
     const foundUser = MOCK_USERS.find((u) => u.role === selectedRole) || {

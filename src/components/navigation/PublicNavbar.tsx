@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { BrandLogo } from '../common/BrandLogo';
@@ -9,9 +9,14 @@ import { Menu, X, PlusCircle, LayoutDashboard, LogIn, UserPlus } from 'lucide-re
 
 export const PublicNavbar: React.FC = () => {
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [mounted] = useState(() => typeof window !== 'undefined');
+  const [mounted, setMounted] = useState(false);
   const pathname = usePathname();
   const { isAuthenticated, role } = useAuth();
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setMounted(true);
+  }, []);
 
   const navLinks = [
     { href: '/', label: 'Home' },

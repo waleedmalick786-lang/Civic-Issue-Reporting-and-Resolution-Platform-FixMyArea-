@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
@@ -16,8 +16,13 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({ onMobileMenuTo
   const router = useRouter();
   const { currentUser, role, loginAsRole } = useAuth();
   const [showNotifications, setShowNotifications] = useState(false);
-  const [mounted] = useState(() => typeof window !== 'undefined');
+  const [mounted, setMounted] = useState(false);
   const unreadCount = MOCK_NOTIFICATIONS.filter((n) => !n.isRead).length;
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setMounted(true);
+  }, []);
 
   const rolesList: { role: UserRole; label: string; icon: React.ElementType }[] = [
     { role: 'Citizen', label: 'Citizen', icon: UserIcon },
