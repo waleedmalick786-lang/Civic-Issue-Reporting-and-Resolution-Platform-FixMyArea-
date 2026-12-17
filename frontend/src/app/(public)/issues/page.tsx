@@ -1,29 +1,55 @@
 'use client';
 
-import React, { useState } from 'react';
-import { useIssues } from '@/context/IssueContext';
+import React, { useState, useEffect } from 'react';
+import { issueService } from '@/services/issueService';
 import { ISSUE_CATEGORIES } from '@/constants';
 import { IssueCard } from '@/components/issues/IssueCard';
 import { LeafletMap } from '@/components/maps/LeafletMap';
+import { LoadingSpinner, EmptyState } from '@/components/common/EmptyState';
 import { Search, Map, Grid } from 'lucide-react';
-import { IssueStatus } from '@/types';
+import { Issue, IssueStatus } from '@/types';
+import { useIssues } from '@/context/IssueContext';
 
 export default function PublicIssuesPage() {
-  const { issues } = useIssues();
+  const { issues: contextIssues } = useIssues();
+  const [issuesList, setIssuesList] = useState<Issue[]>([]);
+  const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('');
   const [selectedStatus, setSelectedStatus] = useState<IssueStatus | ''>('');
   const [viewMode, setViewMode] = useState<'grid' | 'map'>('grid');
 
-  const filteredIssues = issues.filter((issue) => {
-    const matchesSearch =
-      issue.title.toLowerCase().includes(search.toLowerCase()) ||
-      issue.description.toLowerCase().includes(search.toLowerCase()) ||
-      issue.trackingNumber.toLowerCase().includes(search.toLowerCase());
-    const matchesCat = !selectedCategory || issue.category === selectedCategory;
-    const matchesStatus = !selectedStatus || issue.status === selectedStatus;
-    return matchesSearch && matchesCat && matchesStatus;
-  });
+  useEffect(() => {
+    async function fetchIssues() {
+      try {
+        setLoading(true);
+        const data = await issueService.getIssues({
+          category: selectedCategory || undefined,
+          status: selectedStatus || undefined,
+          search: search || undefined,
+        });
+        setIssuesList(data);
+      } catch {
+        // Fallback to local IssueContext if API is unreachable
+        let filtered = [...contextIssues];
+        if (selectedCategory) {
+          filtered = filtered.filter((i) => i.category.toLowerCase().includes(selectedCategory.toLowerCase()));
+        }
+        if (selectedStatus) {
+          filtered = filtered.filter((i) => i.status === selectedStatus);
+        }
+        if (search) {
+          const q = search.toLowerCase();
+          filtered = filtered.filter((i) => i.title.toLowerCase().includes(q) || i.trackingNumber.toLowerCase().includes(q));
+        }
+        setIssuesList(filtered);
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    fetchIssues();
+  }, [selectedCategory, selectedStatus, search, contextIssues]);
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8">
@@ -66,7 +92,7 @@ export default function PublicIssuesPage() {
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search by title, tracking ID (e.g. FMA-2026-001)..."
+            placeholder="Search by title, tracking ID (e.g. FMA-2026-0001)..."
             className="w-full h-11 pl-10 pr-4 rounded-xl border border-slate-200 text-sm focus:outline-hidden"
           />
         </div>
@@ -102,15 +128,19 @@ export default function PublicIssuesPage() {
       </div>
 
       {/* Content View */}
-      {viewMode === 'grid' ? (
+      {loading ? (
+        <LoadingSpinner label="Loading Public Issues Registry..." />
+      ) : issuesList.length === 0 ? (
+        <EmptyState title="No Issues Found" description="No reported issues match your current filter or search query." />
+      ) : viewMode === 'grid' ? (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {filteredIssues.map((issue) => (
+          {issuesList.map((issue) => (
             <IssueCard key={issue.id} issue={issue} />
           ))}
         </div>
       ) : (
         <div className="bg-white p-4 rounded-2xl border border-slate-200">
-          <LeafletMap issues={filteredIssues} height="600px" />
+          <LeafletMap issues={issuesList} height="600px" />
         </div>
       )}
     </div>

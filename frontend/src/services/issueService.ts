@@ -1,17 +1,28 @@
-import { apiClient, IS_DEMO_MODE } from './api';
+import { apiClient, IS_DEMO_MODE, API_BASE_URL } from './api';
 import { Issue, IssueStatus, IssuePriority, IssueEvidence } from '@/types';
 import { MOCK_ISSUES } from '@/mock-data';
 
 export interface CreateIssueInput {
   title: string;
   description: string;
-  category: string;
-  categoryId: string;
+  category?: string;
+  categoryId: number | string;
   latitude: number;
   longitude: number;
   address: string;
   landmark?: string;
-  images: string[];
+  images?: string[];
+  base64Images?: string[];
+}
+
+// Helper to format backend relative image paths to full URLs
+export function formatImageUrl(path?: string): string {
+  if (!path) return 'https://images.unsplash.com/photo-1515162816999-a0c47dc192f7?w=600';
+  if (path.startsWith('http://') || path.startsWith('https://') || path.startsWith('data:')) {
+    return path;
+  }
+  const origin = API_BASE_URL.replace(/\/api\/?$/, '');
+  return `${origin}${path.startsWith('/') ? '' : '/'}${path}`;
 }
 
 export const issueService = {
@@ -21,7 +32,10 @@ export const issueService = {
   async getIssues(params?: { category?: string; status?: IssueStatus; search?: string }): Promise<Issue[]> {
     if (!IS_DEMO_MODE) {
       const response = await apiClient.get<Issue[]>('/issues', { params });
-      return response.data;
+      return response.data.map((i) => ({
+        ...i,
+        images: i.images?.map(formatImageUrl) || [],
+      }));
     }
 
     let filtered = [...MOCK_ISSUES];
@@ -44,38 +58,66 @@ export const issueService = {
   async getIssueById(id: string): Promise<Issue | undefined> {
     if (!IS_DEMO_MODE) {
       const response = await apiClient.get<Issue>(`/issues/${id}`);
-      return response.data;
+      const i = response.data;
+      return {
+        ...i,
+        images: i.images?.map(formatImageUrl) || [],
+      };
     }
     return MOCK_ISSUES.find((i) => i.id === id || i.trackingNumber === id);
   },
 
   /**
-   * POST /api/issues
+   * GET /api/issues/my-issues
    */
-  async createIssue(input: CreateIssueInput | FormData): Promise<Issue> {
+  async getMyIssues(): Promise<Issue[]> {
     if (!IS_DEMO_MODE) {
-      const isFormData = input instanceof FormData;
-      const response = await apiClient.post<Issue>('/issues', input, {
-        headers: isFormData ? { 'Content-Type': 'multipart/form-data' } : {},
+      const response = await apiClient.get<Issue[]>('/issues/my-issues');
+      return response.data.map((i) => ({
+        ...i,
+        images: i.images?.map(formatImageUrl) || [],
+      }));
+    }
+    return MOCK_ISSUES;
+  },
+
+  /**
+   * POST /api/issues (JSON Payload)
+   */
+  async createIssue(input: CreateIssueInput): Promise<Issue> {
+    if (!IS_DEMO_MODE) {
+      const response = await apiClient.post<Issue>('/issues', {
+        title: input.title,
+        description: input.description,
+        categoryId: Number(input.categoryId) || 1,
+        latitude: input.latitude,
+        longitude: input.longitude,
+        address: input.address,
+        landmark: input.landmark,
+        base64Images: input.base64Images || input.images || [],
       });
-      return response.data;
+      const created = response.data;
+      return {
+        ...created,
+        images: created.images?.map(formatImageUrl) || [],
+      };
     }
 
-    const data = input instanceof FormData ? (Object.fromEntries(input.entries()) as Record<string, unknown>) : input;
+    // Demo Mode Fallback
     const newIssue: Issue = {
       id: `FMA-2026-0${MOCK_ISSUES.length + 1}`,
       trackingNumber: `FMA-2026-0${MOCK_ISSUES.length + 1}`,
-      title: String(data.title || 'New Civic Issue'),
-      description: String(data.description || ''),
-      category: String(data.category || 'General'),
-      categoryId: String(data.categoryId || 'cat-1'),
+      title: input.title,
+      description: input.description,
+      category: input.category || 'General',
+      categoryId: String(input.categoryId),
       status: 'Pending',
       priority: 'Medium',
-      latitude: Number(data.latitude) || 33.5970,
-      longitude: Number(data.longitude) || 73.0479,
-      address: String(data.address || 'Sector 4, Central City'),
-      landmark: data.landmark ? String(data.landmark) : undefined,
-      images: Array.isArray(data.images) ? (data.images as string[]) : [String(data.images || 'https://images.unsplash.com/photo-1515162816999-a0c47dc192f7?w=600')],
+      latitude: input.latitude,
+      longitude: input.longitude,
+      address: input.address,
+      landmark: input.landmark,
+      images: input.images || ['https://images.unsplash.com/photo-1515162816999-a0c47dc192f7?w=600'],
       citizenId: 'user-citizen-1',
       citizenName: 'Alex Johnson',
       citizenEmail: 'citizen@fixmyarea.com',
@@ -98,6 +140,33 @@ export const issueService = {
     };
     MOCK_ISSUES.unshift(newIssue);
     return newIssue;
+  },
+
+  /**
+   * POST /api/issues/upload (Multipart Form Data)
+   */
+  async createIssueWithUpload(formData: FormData): Promise<Issue> {
+    if (!IS_DEMO_MODE) {
+      const response = await apiClient.post<Issue>('/issues/upload', formData, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      });
+      const created = response.data;
+      return {
+        ...created,
+        images: created.images?.map(formatImageUrl) || [],
+      };
+    }
+
+    const title = String(formData.get('title') || 'New Civic Issue');
+    return this.createIssue({
+      title,
+      description: String(formData.get('description') || ''),
+      categoryId: Number(formData.get('categoryId')) || 1,
+      latitude: Number(formData.get('latitude')) || 33.5970,
+      longitude: Number(formData.get('longitude')) || 73.0479,
+      address: String(formData.get('address') || 'Sector 4, Central City'),
+      landmark: formData.get('landmark') ? String(formData.get('landmark')) : undefined,
+    });
   },
 
   /**
@@ -155,7 +224,7 @@ export const issueService = {
    */
   async upvote(id: string): Promise<number> {
     if (!IS_DEMO_MODE) {
-      const response = await apiClient.post<{ upvotesCount: number }>(`/issues/${id}/upvote`);
+      const response = await apiClient.post<{ upvotesCount: number }>(`/issues/${id}/vote`);
       return response.data.upvotesCount;
     }
     const issue = MOCK_ISSUES.find((i) => i.id === id);
