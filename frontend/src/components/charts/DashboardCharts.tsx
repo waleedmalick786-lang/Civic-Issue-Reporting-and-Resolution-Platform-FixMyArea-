@@ -16,21 +16,24 @@ import {
   ResponsiveContainer,
   Legend,
 } from 'recharts';
+import { CategoryStat, MonthlyTrend } from '@/services/dashboardService';
 
-const trendData = [
-  { month: 'Jan', reported: 120, resolved: 95 },
-  { month: 'Feb', reported: 150, resolved: 130 },
-  { month: 'Mar', reported: 210, resolved: 185 },
-  { month: 'Apr', reported: 180, resolved: 170 },
-  { month: 'May', reported: 260, resolved: 230 },
-  { month: 'Jun', reported: 310, resolved: 280 },
+const defaultTrendData: MonthlyTrend[] = [
+  { month: 'Jan', year: 2026, reported: 120, resolved: 95 },
+  { month: 'Feb', year: 2026, reported: 150, resolved: 130 },
+  { month: 'Mar', year: 2026, reported: 210, resolved: 185 },
+  { month: 'Apr', year: 2026, reported: 180, resolved: 170 },
+  { month: 'May', year: 2026, reported: 260, resolved: 230 },
+  { month: 'Jun', year: 2026, reported: 310, resolved: 280 },
 ];
 
-export const DashboardAreaChart: React.FC = () => {
+export const DashboardAreaChart: React.FC<{ data?: MonthlyTrend[] }> = ({ data }) => {
+  const chartData = data && data.length > 0 ? data : defaultTrendData;
+
   return (
     <div className="w-full h-72">
       <ResponsiveContainer width="100%" height="100%">
-        <AreaChart data={trendData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+        <AreaChart data={chartData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
           <defs>
             <linearGradient id="colorReported" x1="0" y1="0" x2="0" y2="1">
               <stop offset="5%" stopColor="#0F172A" stopOpacity={0.8} />
@@ -54,7 +57,7 @@ export const DashboardAreaChart: React.FC = () => {
   );
 };
 
-const categoryData = [
+const defaultCategoryData = [
   { name: 'Roads & Potholes', count: 420 },
   { name: 'Garbage & Waste', count: 350 },
   { name: 'Street Lighting', count: 190 },
@@ -62,11 +65,15 @@ const categoryData = [
   { name: 'Infrastructure', count: 140 },
 ];
 
-export const DashboardBarChart: React.FC = () => {
+export const DashboardBarChart: React.FC<{ data?: CategoryStat[] }> = ({ data }) => {
+  const chartData = data && data.length > 0 
+    ? data.map((d) => ({ name: d.categoryName, count: d.issueCount }))
+    : defaultCategoryData;
+
   return (
     <div className="w-full h-72">
       <ResponsiveContainer width="100%" height="100%">
-        <BarChart data={categoryData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+        <BarChart data={chartData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
           <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E2E8F0" />
           <XAxis dataKey="name" tick={{ fontSize: 11, fill: '#64748B' }} interval={0} />
           <YAxis tick={{ fontSize: 12, fill: '#64748B' }} />
@@ -78,20 +85,24 @@ export const DashboardBarChart: React.FC = () => {
   );
 };
 
-const statusData = [
-  { name: 'Pending', value: 312, color: '#94A3B8' },
-  { name: 'In Progress', value: 184, color: '#475569' },
-  { name: 'Resolved', value: 3180, color: '#0F172A' },
-  { name: 'Rejected', value: 164, color: '#E2E8F0' },
-];
+const defaultStatusColors = ['#94A3B8', '#475569', '#0F172A', '#E2E8F0', '#DC2626', '#10B981'];
 
-export const DashboardPieChart: React.FC = () => {
+export const DashboardPieChart: React.FC<{ data?: CategoryStat[] }> = ({ data }) => {
+  const chartData = data && data.length > 0
+    ? data.map((d) => ({ name: d.categoryName, value: d.issueCount }))
+    : [
+        { name: 'Pending', value: 312 },
+        { name: 'In Progress', value: 184 },
+        { name: 'Resolved', value: 3180 },
+        { name: 'Rejected', value: 164 },
+      ];
+
   return (
     <div className="w-full h-72">
       <ResponsiveContainer width="100%" height="100%">
         <PieChart>
           <Pie
-            data={statusData}
+            data={chartData}
             cx="50%"
             cy="50%"
             innerRadius={60}
@@ -99,8 +110,8 @@ export const DashboardPieChart: React.FC = () => {
             paddingAngle={5}
             dataKey="value"
           >
-            {statusData.map((entry, index) => (
-              <Cell key={`cell-${index}`} fill={entry.color} />
+            {chartData.map((entry, index) => (
+              <Cell key={`cell-${index}`} fill={defaultStatusColors[index % defaultStatusColors.length]} />
             ))}
           </Pie>
           <Tooltip contentStyle={{ borderRadius: '12px', border: '1px solid #E2E8F0' }} />
