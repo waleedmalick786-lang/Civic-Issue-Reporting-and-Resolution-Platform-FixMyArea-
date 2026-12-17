@@ -16,6 +16,7 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({ onMobileMenuTo
   const router = useRouter();
   const { currentUser, role, loginAsRole } = useAuth();
   const [showNotifications, setShowNotifications] = useState(false);
+  const [mounted] = useState(() => typeof window !== 'undefined');
   const unreadCount = MOCK_NOTIFICATIONS.filter((n) => !n.isRead).length;
 
   const rolesList: { role: UserRole; label: string; icon: React.ElementType }[] = [
@@ -42,6 +43,10 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({ onMobileMenuTo
         break;
     }
   };
+
+  const displayName = mounted && currentUser?.name ? currentUser.name : 'Guest User';
+  const displayRole = mounted && role ? role : 'Visitor';
+  const displayAvatar = mounted && currentUser?.avatar ? currentUser.avatar : 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150';
 
   return (
     <header className="h-16 bg-white border-b border-slate-200/80 sticky top-0 z-20 px-4 sm:px-6 flex items-center justify-between">
@@ -73,7 +78,7 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({ onMobileMenuTo
           <span className="text-[10px] font-bold uppercase text-slate-400 px-2 hidden md:inline">Demo Role:</span>
           {rolesList.map((r) => {
             const Icon = r.icon;
-            const active = role === r.role;
+            const active = mounted && role === r.role;
             return (
               <button
                 key={r.role}
@@ -81,7 +86,7 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({ onMobileMenuTo
                 title={`Switch to ${r.label}`}
                 className={`flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold transition-all ${
                   active
-                    ? 'bg-navy-900 text-white shadow-xs'
+                    ? 'bg-slate-900 text-white shadow-xs'
                     : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/60'
                 }`}
               >
@@ -96,7 +101,7 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({ onMobileMenuTo
         <div className="relative">
           <button
             onClick={() => setShowNotifications(!showNotifications)}
-            className="relative p-2 rounded-xl text-slate-600 hover:bg-slate-100 hover:text-navy-900 transition-colors"
+            className="relative p-2 rounded-xl text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition-colors"
           >
             <Bell className="w-5 h-5" />
             {unreadCount > 0 && (
@@ -115,7 +120,7 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({ onMobileMenuTo
                 <Link
                   href="/citizen/notifications"
                   onClick={() => setShowNotifications(false)}
-                  className="text-xs text-teal-600 font-semibold hover:underline"
+                  className="text-xs text-slate-900 font-semibold hover:underline"
                 >
                   View All
                 </Link>
@@ -136,13 +141,13 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({ onMobileMenuTo
         {/* User Info */}
         <div className="flex items-center gap-2.5 pl-2 border-l border-slate-200">
           <img
-            src={currentUser?.avatar || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150'}
-            alt={currentUser?.name || 'User'}
+            src={displayAvatar}
+            alt={displayName}
             className="w-9 h-9 rounded-full object-cover border border-slate-200"
           />
           <div className="hidden xl:flex flex-col">
-            <span className="text-xs font-bold text-slate-900 leading-tight">{currentUser?.name || 'Guest User'}</span>
-            <span className="text-[10px] text-teal-600 font-semibold">{role || 'Visitor'}</span>
+            <span className="text-xs font-bold text-slate-900 leading-tight">{displayName}</span>
+            <span className="text-[10px] text-slate-600 font-semibold">{displayRole}</span>
           </div>
         </div>
       </div>

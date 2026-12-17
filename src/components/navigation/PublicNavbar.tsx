@@ -9,6 +9,7 @@ import { Menu, X, PlusCircle, LayoutDashboard, LogIn, UserPlus } from 'lucide-re
 
 export const PublicNavbar: React.FC = () => {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [mounted] = useState(() => typeof window !== 'undefined');
   const pathname = usePathname();
   const { isAuthenticated, role } = useAuth();
 
@@ -31,6 +32,8 @@ export const PublicNavbar: React.FC = () => {
         return '/citizen/dashboard';
     }
   };
+
+  const showLoggedInActions = mounted && isAuthenticated;
 
   return (
     <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200">
@@ -58,7 +61,7 @@ export const PublicNavbar: React.FC = () => {
 
           {/* Desktop CTAs */}
           <div className="hidden md:flex items-center gap-3">
-            {isAuthenticated ? (
+            {showLoggedInActions ? (
               <div className="flex items-center gap-3">
                 <Link
                   href="/citizen/report-issue"
@@ -119,7 +122,7 @@ export const PublicNavbar: React.FC = () => {
             </Link>
           ))}
           <div className="pt-4 border-t border-slate-100 flex flex-col gap-2">
-            {isAuthenticated ? (
+            {showLoggedInActions ? (
               <>
                 <Link
                   href="/citizen/report-issue"
