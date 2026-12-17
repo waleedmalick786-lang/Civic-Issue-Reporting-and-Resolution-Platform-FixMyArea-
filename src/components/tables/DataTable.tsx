@@ -15,12 +15,12 @@ interface DataTableProps<T> {
 
 export function DataTable<T>({ columns, data, keyExtractor }: DataTableProps<T>) {
   return (
-    <div className="w-full overflow-x-auto rounded-2xl border border-slate-200/80 bg-white shadow-xs">
-      <table className="w-full text-left text-sm text-slate-700">
+    <div className="w-full overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-xs">
+      <table className="w-full min-w-[640px] text-left text-sm text-slate-700">
         <thead className="bg-slate-50 text-xs font-bold uppercase tracking-wider text-slate-500 border-b border-slate-200">
           <tr>
             {columns.map((col, idx) => (
-              <th key={idx} className={`px-5 py-4 ${col.className || ''}`}>
+              <th key={idx} className={`px-4 sm:px-5 py-3.5 sm:py-4 ${col.className || ''}`}>
                 {col.header}
               </th>
             ))}
@@ -37,7 +37,7 @@ export function DataTable<T>({ columns, data, keyExtractor }: DataTableProps<T>)
             data.map((row) => (
               <tr key={keyExtractor(row)} className="hover:bg-slate-50/80 transition-colors">
                 {columns.map((col, idx) => (
-                  <td key={idx} className={`px-5 py-4 ${col.className || ''}`}>
+                  <td key={idx} className={`px-4 sm:px-5 py-3.5 sm:py-4 ${col.className || ''}`}>
                     {col.cell ? col.cell(row) : col.accessorKey ? String(row[col.accessorKey] ?? '') : null}
                   </td>
                 ))}

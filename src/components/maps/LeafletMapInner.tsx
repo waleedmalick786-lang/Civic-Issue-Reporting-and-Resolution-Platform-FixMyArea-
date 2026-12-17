@@ -11,13 +11,13 @@ import Link from 'next/link';
 const createCustomIcon = (color: string) => {
   return L.divIcon({
     className: 'custom-leaflet-marker',
-    html: `<div style="background-color: ${color}; width: 24px; height: 24px; border-radius: 50%; border: 3px solid white; box-shadow: 0 2px 8px rgba(0,0,0,0.4); cursor: pointer;"></div>`,
+    html: `<div style="background-color: ${color}; width: 24px; height: 24px; border-radius: 50%; border: 3px solid white; box-shadow: 0 2px 8px rgba(0,0,0,0.3); cursor: pointer;"></div>`,
     iconSize: [24, 24],
     iconAnchor: [12, 12],
   });
 };
 
-const defaultIcon = createCustomIcon('#0D9488');
+const defaultIcon = createCustomIcon('#1E293B');
 const selectedIcon = createCustomIcon('#DC2626');
 
 interface LocationPickerEventsProps {
@@ -54,7 +54,7 @@ export const LeafletMapInner: React.FC<LeafletMapInnerProps> = ({
   const centerLng = selectedLocation?.lng || (issues.length > 0 ? issues[0].longitude : DEFAULT_MAP_CENTER.lng);
 
   return (
-    <div style={{ height }} className="w-full rounded-2xl overflow-hidden border border-slate-200 shadow-sm relative z-0">
+    <div style={{ height }} className="w-full rounded-2xl overflow-hidden border border-slate-200 shadow-xs relative z-0 min-h-[220px]">
       <MapContainer
         center={[centerLat, centerLng]}
         zoom={zoom}
@@ -85,14 +85,14 @@ export const LeafletMapInner: React.FC<LeafletMapInnerProps> = ({
           <Marker key={issue.id} position={[issue.latitude, issue.longitude]} icon={defaultIcon}>
             <Popup>
               <div className="p-2 max-w-xs space-y-2">
-                <span className="text-[10px] font-bold uppercase text-teal-600 tracking-wider">{issue.category}</span>
+                <span className="text-[10px] font-bold uppercase text-slate-600 tracking-wider">{issue.category}</span>
                 <h4 className="font-bold text-slate-900 text-sm leading-snug">{issue.title}</h4>
                 <p className="text-xs text-slate-600 line-clamp-2">{issue.address}</p>
                 <div className="pt-2 border-t border-slate-100 flex items-center justify-between">
                   <span className="text-xs font-bold text-slate-700">{issue.status}</span>
                   <Link
                     href={`/issues/${issue.id}`}
-                    className="text-xs font-bold text-teal-600 hover:underline"
+                    className="text-xs font-bold text-slate-900 hover:underline"
                   >
                     View Issue →
                   </Link>
