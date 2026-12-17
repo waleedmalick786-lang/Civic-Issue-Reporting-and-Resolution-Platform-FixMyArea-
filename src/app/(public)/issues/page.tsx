@@ -1,20 +1,21 @@
 'use client';
 
 import React, { useState } from 'react';
-import { MOCK_ISSUES } from '@/mock-data';
+import { useIssues } from '@/context/IssueContext';
 import { ISSUE_CATEGORIES } from '@/constants';
 import { IssueCard } from '@/components/issues/IssueCard';
 import { LeafletMap } from '@/components/maps/LeafletMap';
-import { Search, Filter, Map, Grid } from 'lucide-react';
+import { Search, Map, Grid } from 'lucide-react';
 import { IssueStatus } from '@/types';
 
 export default function PublicIssuesPage() {
+  const { issues } = useIssues();
   const [search, setSearch] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('');
   const [selectedStatus, setSelectedStatus] = useState<IssueStatus | ''>('');
   const [viewMode, setViewMode] = useState<'grid' | 'map'>('grid');
 
-  const filteredIssues = MOCK_ISSUES.filter((issue) => {
+  const filteredIssues = issues.filter((issue) => {
     const matchesSearch =
       issue.title.toLowerCase().includes(search.toLowerCase()) ||
       issue.description.toLowerCase().includes(search.toLowerCase()) ||
@@ -29,7 +30,7 @@ export default function PublicIssuesPage() {
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <span className="text-xs font-bold uppercase tracking-wider text-teal-600">Community Directory</span>
+          <span className="text-xs font-bold uppercase tracking-wider text-slate-500">Community Directory</span>
           <h1 className="text-3xl font-extrabold text-slate-900 mt-1">Public Issues Registry</h1>
           <p className="text-sm text-slate-600">Browse, upvote, and track reported community infrastructure issues.</p>
         </div>
@@ -39,7 +40,7 @@ export default function PublicIssuesPage() {
           <button
             onClick={() => setViewMode('grid')}
             className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
-              viewMode === 'grid' ? 'bg-navy-900 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
+              viewMode === 'grid' ? 'bg-slate-900 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
             }`}
           >
             <Grid className="w-4 h-4" />
@@ -48,7 +49,7 @@ export default function PublicIssuesPage() {
           <button
             onClick={() => setViewMode('map')}
             className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
-              viewMode === 'map' ? 'bg-navy-900 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
+              viewMode === 'map' ? 'bg-slate-900 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
             }`}
           >
             <Map className="w-4 h-4" />
@@ -58,7 +59,7 @@ export default function PublicIssuesPage() {
       </div>
 
       {/* Search and Filters Bar */}
-      <div className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-xs flex flex-col md:flex-row items-center gap-4">
+      <div className="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-xs flex flex-col md:flex-row items-center gap-4">
         <div className="relative flex-1 w-full">
           <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5" />
           <input
@@ -66,7 +67,7 @@ export default function PublicIssuesPage() {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search by title, tracking ID (e.g. FMA-2026-001)..."
-            className="w-full h-11 pl-10 pr-4 rounded-xl border border-slate-200 text-sm focus:outline-hidden focus:border-teal-500"
+            className="w-full h-11 pl-10 pr-4 rounded-xl border border-slate-200 text-sm focus:outline-hidden"
           />
         </div>
 

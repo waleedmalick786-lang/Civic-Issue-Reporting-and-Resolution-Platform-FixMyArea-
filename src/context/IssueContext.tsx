@@ -1,24 +1,76 @@
 'use client';
 
-import React, { createContext, useContext, useState, ReactNode } from 'react';
-import { Issue, IssueStatus, IssuePriority } from '@/types';
+import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import { Issue, IssueStatus, IssuePriority, IssueEvidence, UserRole } from '@/types';
 import { MOCK_ISSUES } from '@/mock-data';
 
 interface IssueContextType {
   issues: Issue[];
-  addIssue: (newIssue: Omit<Issue, 'id' | 'trackingNumber' | 'createdAt' | 'updatedAt' | 'upvotesCount' | 'hasUpvoted' | 'timeline' | 'comments' | 'status' | 'priority'>) => Issue;
+  addIssue: (
+    newIssue: Omit<
+      Issue,
+      | 'id'
+      | 'trackingNumber'
+      | 'createdAt'
+      | 'updatedAt'
+      | 'upvotesCount'
+      | 'hasUpvoted'
+      | 'timeline'
+      | 'comments'
+      | 'status'
+      | 'priority'
+    >
+  ) => Issue;
   updateIssueStatus: (id: string, status: IssueStatus, reason?: string) => void;
   assignWorkerToIssue: (id: string, workerId: string, workerName: string, priority?: IssuePriority) => void;
+  updateWorkerProgress: (id: string, status: IssueStatus, notes: string) => void;
+  submitWorkerEvidence: (id: string, evidence: IssueEvidence) => void;
   toggleUpvote: (id: string) => void;
-  addComment: (id: string, commentText: string, authorName: string, authorRole: any) => void;
+  addComment: (id: string, commentText: string, authorName: string, authorRole: UserRole) => void;
+  resetDemoData: () => void;
 }
+
+const STORAGE_KEY = 'fixmyarea_demo_issues_v2';
 
 const IssueContext = createContext<IssueContextType | undefined>(undefined);
 
 export const IssueProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
-  const [issues, setIssues] = useState<Issue[]>(MOCK_ISSUES);
+  const [issues, setIssues] = useState<Issue[]>(() => {
+    if (typeof window !== 'undefined') {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved) {
+        try {
+          return JSON.parse(saved);
+        } catch {
+          // Fallback if parsing fails
+        }
+      }
+    }
+    return MOCK_ISSUES;
+  });
 
-  const addIssue = (input: Omit<Issue, 'id' | 'trackingNumber' | 'createdAt' | 'updatedAt' | 'upvotesCount' | 'hasUpvoted' | 'timeline' | 'comments' | 'status' | 'priority'>) => {
+  // Sync to localStorage
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(issues));
+    }
+  }, [issues]);
+
+  const addIssue = (
+    input: Omit<
+      Issue,
+      | 'id'
+      | 'trackingNumber'
+      | 'createdAt'
+      | 'updatedAt'
+      | 'upvotesCount'
+      | 'hasUpvoted'
+      | 'timeline'
+      | 'comments'
+      | 'status'
+      | 'priority'
+    >
+  ) => {
     const nextNum = issues.length + 1;
     const created: Issue = {
       ...input,
@@ -60,7 +112,7 @@ export const IssueProvider: React.FC<{ children: ReactNode }> = ({ children }) =
             description: reason || `Complaint status updated to ${status}.`,
             status,
             timestamp: new Date().toLocaleString([], { dateStyle: 'short', timeStyle: 'short' }),
-            actorName: 'System / Officer',
+            actorName: 'Department Officer',
             actorRole: 'DepartmentOfficer' as const,
           },
         ];
@@ -105,6 +157,60 @@ export const IssueProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     );
   };
 
+  const updateWorkerProgress = (id: string, status: IssueStatus, notes: string) => {
+    setIssues((prev) =>
+      prev.map((i) => {
+        if (i.id !== id && i.trackingNumber !== id) return i;
+        const updatedTimeline = [
+          ...i.timeline,
+          {
+            id: `t-${Date.now()}`,
+            title: `Worker Progress Note (${status})`,
+            description: notes,
+            status,
+            timestamp: new Date().toLocaleString([], { dateStyle: 'short', timeStyle: 'short' }),
+            actorName: i.assignedWorkerName || 'Field Worker',
+            actorRole: 'FieldWorker' as const,
+          },
+        ];
+        return {
+          ...i,
+          status,
+          timeline: updatedTimeline,
+          updatedAt: new Date().toLocaleDateString(),
+        };
+      })
+    );
+  };
+
+  const submitWorkerEvidence = (id: string, evidence: IssueEvidence) => {
+    setIssues((prev) =>
+      prev.map((i) => {
+        if (i.id !== id && i.trackingNumber !== id) return i;
+        const updatedTimeline = [
+          ...i.timeline,
+          {
+            id: `t-${Date.now()}`,
+            title: 'Work Completed & Evidence Uploaded',
+            description: evidence.notes || 'Before-and-after photo verification submitted.',
+            status: 'Resolved' as const,
+            timestamp: new Date().toLocaleString([], { dateStyle: 'short', timeStyle: 'short' }),
+            actorName: i.assignedWorkerName || 'Field Worker',
+            actorRole: 'FieldWorker' as const,
+          },
+        ];
+        return {
+          ...i,
+          status: 'Resolved' as const,
+          evidence,
+          timeline: updatedTimeline,
+          updatedAt: new Date().toLocaleDateString(),
+          resolvedAt: new Date().toLocaleDateString(),
+        };
+      })
+    );
+  };
+
   const toggleUpvote = (id: string) => {
     setIssues((prev) =>
       prev.map((i) => {
@@ -119,7 +225,7 @@ export const IssueProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     );
   };
 
-  const addComment = (id: string, commentText: string, authorName: string, authorRole: any) => {
+  const addComment = (id: string, commentText: string, authorName: string, authorRole: UserRole) => {
     setIssues((prev) =>
       prev.map((i) => {
         if (i.id !== id) return i;
@@ -139,6 +245,13 @@ export const IssueProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     );
   };
 
+  const resetDemoData = () => {
+    setIssues(MOCK_ISSUES);
+    if (typeof window !== 'undefined') {
+      localStorage.removeItem(STORAGE_KEY);
+    }
+  };
+
   return (
     <IssueContext.Provider
       value={{
@@ -146,8 +259,11 @@ export const IssueProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         addIssue,
         updateIssueStatus,
         assignWorkerToIssue,
+        updateWorkerProgress,
+        submitWorkerEvidence,
         toggleUpvote,
         addComment,
+        resetDemoData,
       }}
     >
       {children}
