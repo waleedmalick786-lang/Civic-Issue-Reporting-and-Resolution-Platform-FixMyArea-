@@ -6,15 +6,16 @@ import { ISSUE_CATEGORIES, DEFAULT_MAP_CENTER } from '@/constants';
 import { Input, Textarea, Select, Button } from '@/components/forms/FormControls';
 import { ImageFilePicker } from '@/components/forms/ImageFilePicker';
 import { LeafletMap } from '@/components/maps/LeafletMap';
-import { useIssues } from '@/context/IssueContext';
+import { issueService } from '@/services/issueService';
 import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/context/ToastContext';
 import { MapPin } from 'lucide-react';
+import { useIssues } from '@/context/IssueContext';
 
 export default function ReportIssuePage() {
   const router = useRouter();
   const { showToast } = useToast();
-  const { addIssue } = useIssues();
+  const { addIssue: addContextIssue } = useIssues();
   const { currentUser } = useAuth();
 
   const [title, setTitle] = useState('');
@@ -27,6 +28,7 @@ export default function ReportIssuePage() {
   const [images, setImages] = useState<string[]>([
     'https://images.unsplash.com/photo-1515162816999-a0c47dc192f7?w=600',
   ]);
+  const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
   const [loading, setLoading] = useState(false);
 
   const handleLocationSelect = (selectedLat: number, selectedLng: number) => {
@@ -36,42 +38,81 @@ export default function ReportIssuePage() {
     showToast('Location coordinates updated!', 'info');
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleImagePickerChange = (updatedImages: string[], files?: File[]) => {
+    setImages(updatedImages);
+    if (files && files.length > 0) {
+      setSelectedFiles(files);
+    }
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim() || !description.trim()) {
       showToast('Please fill in all required fields.', 'warning');
       return;
     }
 
-    if (images.length === 0) {
-      showToast('Please select at least one photo evidence.', 'warning');
-      return;
-    }
-
     setLoading(true);
-    const categoryObj = ISSUE_CATEGORIES.find((c) => c.id === categoryId);
-    const category = categoryObj?.name || 'General';
+    const categoryObj = ISSUE_CATEGORIES.find((c) => String(c.id) === String(categoryId));
+    const categoryName = categoryObj?.name || 'General';
+    const catIdNum = typeof categoryId === 'number' ? categoryId : parseInt(String(categoryId).replace('cat-', '')) || 1;
 
     try {
-      const created = addIssue({
-        title,
-        description,
-        category,
-        categoryId,
-        latitude: lat,
-        longitude: lng,
-        address,
-        landmark,
-        images,
-        citizenId: currentUser?.id || 'citizen-user-1',
-        citizenName: currentUser?.name || 'Alex Johnson',
-        citizenEmail: currentUser?.email || 'citizen@fixmyarea.com',
+      let created;
+
+      // If user selected File objects, use multipart/form-data POST /api/issues/upload
+      if (selectedFiles && selectedFiles.length > 0) {
+        const formData = new FormData();
+        formData.append('title', title.trim());
+        formData.append('description', description.trim());
+        formData.append('categoryId', String(catIdNum));
+        formData.append('latitude', String(lat));
+        formData.append('longitude', String(lng));
+        formData.append('address', address.trim());
+        if (landmark.trim()) formData.append('landmark', landmark.trim());
+
+        selectedFiles.forEach((file) => {
+          formData.append('imageFiles', file);
+        });
+
+        created = await issueService.createIssueWithUpload(formData);
+      } else {
+        // Submit via JSON with Base64 or image URLs
+        created = await issueService.createIssue({
+          title: title.trim(),
+          description: description.trim(),
+          category: categoryName,
+          categoryId: catIdNum,
+          latitude: lat,
+          longitude: lng,
+          address: address.trim(),
+          landmark: landmark.trim() || undefined,
+          images,
+          base64Images: images.filter((img) => img.startsWith('data:')),
+        });
+      }
+
+      // Also sync to local IssueContext for immediate UI reactivity
+      addContextIssue({
+        title: created.title,
+        description: created.description,
+        category: created.category,
+        categoryId: String(created.categoryId),
+        latitude: created.latitude,
+        longitude: created.longitude,
+        address: created.address,
+        landmark: created.landmark,
+        images: created.images,
+        citizenId: currentUser?.id || created.citizenId,
+        citizenName: currentUser?.name || created.citizenName,
+        citizenEmail: currentUser?.email || created.citizenEmail,
       });
 
       showToast(`Complaint ${created.trackingNumber} submitted successfully!`, 'success');
       router.push(`/citizen/my-reports/${created.id}`);
-    } catch {
-      showToast('Failed to submit complaint.', 'error');
+    } catch (err: any) {
+      const errorMsg = err.response?.data?.message || 'Failed to submit complaint. Please check your inputs.';
+      showToast(errorMsg, 'error');
     } finally {
       setLoading(false);
     }
@@ -99,7 +140,7 @@ export default function ReportIssuePage() {
             label="Category *"
             value={categoryId}
             onChange={(e) => setCategoryId(e.target.value)}
-            options={ISSUE_CATEGORIES.map((c) => ({ value: c.id, label: c.name }))}
+            options={ISSUE_CATEGORIES.map((c) => ({ value: String(c.id), label: c.name }))}
           />
           <Input
             label="Landmark / Reference Point (Optional)"
@@ -122,7 +163,7 @@ export default function ReportIssuePage() {
         <ImageFilePicker
           label="Photo Evidence *"
           images={images}
-          onChange={(updatedImages) => setImages(updatedImages)}
+          onChange={handleImagePickerChange}
           maxFiles={4}
         />
 
