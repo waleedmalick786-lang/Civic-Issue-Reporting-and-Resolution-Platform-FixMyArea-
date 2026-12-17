@@ -5,13 +5,13 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { BrandLogo } from '../common/BrandLogo';
 import { useAuth } from '@/context/AuthContext';
-import { Menu, X, PlusCircle, LayoutDashboard, LogIn, UserPlus } from 'lucide-react';
+import { Menu, X, PlusCircle, LayoutDashboard, LogIn, UserPlus, LogOut } from 'lucide-react';
 
 export const PublicNavbar: React.FC = () => {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
   const pathname = usePathname();
-  const { isAuthenticated, role } = useAuth();
+  const { isAuthenticated, role, logout } = useAuth();
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -82,6 +82,14 @@ export const PublicNavbar: React.FC = () => {
                   <LayoutDashboard className="w-4 h-4 text-slate-700" />
                   Dashboard
                 </Link>
+                <button
+                  onClick={logout}
+                  title="Sign Out to see Login/Register"
+                  className="inline-flex items-center gap-1.5 h-10 px-3 rounded-xl border border-slate-200 text-slate-600 hover:text-rose-600 hover:bg-rose-50 font-semibold text-xs transition-colors"
+                >
+                  <LogOut className="w-3.5 h-3.5" />
+                  Sign Out
+                </button>
               </div>
             ) : (
               <div className="flex items-center gap-3">
@@ -143,6 +151,15 @@ export const PublicNavbar: React.FC = () => {
                 >
                   Dashboard
                 </Link>
+                <button
+                  onClick={() => {
+                    logout();
+                    setMobileOpen(false);
+                  }}
+                  className="w-full h-11 rounded-xl border border-rose-200 text-rose-600 flex items-center justify-center font-semibold text-sm hover:bg-rose-50"
+                >
+                  Sign Out
+                </button>
               </>
             ) : (
               <>

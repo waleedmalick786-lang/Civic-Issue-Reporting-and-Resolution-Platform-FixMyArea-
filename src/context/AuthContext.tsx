@@ -33,15 +33,12 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
 
         if (savedUser && savedRole) {
           const parsed = JSON.parse(savedUser);
-          // eslint-disable-next-line react-hooks/set-state-in-effect
           setCurrentUser(parsed);
-          // eslint-disable-next-line react-hooks/set-state-in-effect
           setRole(savedRole);
         }
       } catch {
         // Fallback gracefully
       } finally {
-        // eslint-disable-next-line react-hooks/set-state-in-effect
         setIsInitialized(true);
       }
     }
