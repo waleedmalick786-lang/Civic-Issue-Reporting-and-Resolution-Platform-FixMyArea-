@@ -1,4 +1,4 @@
-import { apiClient } from './api';
+import { apiClient, IS_DEMO_MODE } from './api';
 import { User, UserRole } from '@/types';
 import { MOCK_USERS } from '@/mock-data';
 
@@ -9,7 +9,7 @@ export interface LoginRequest {
 }
 
 export interface RegisterRequest {
-  name: string;
+  fullName: string;
   email: string;
   password?: string;
   phone?: string;
@@ -17,51 +17,80 @@ export interface RegisterRequest {
 
 export const authService = {
   async login(data: LoginRequest): Promise<{ token: string; user: User }> {
-    try {
-      const response = await apiClient.post('/auth/login', data);
-      return response.data;
-    } catch {
-      // Fallback for frontend demo mode
-      const found = MOCK_USERS.find((u) => u.email.toLowerCase() === data.email.toLowerCase()) || {
-        id: `user-${Date.now()}`,
-        name: data.email.split('@')[0],
+    if (!IS_DEMO_MODE) {
+      const response = await apiClient.post('/auth/login', {
         email: data.email,
-        role: (data.role || 'Citizen') as UserRole,
-        createdAt: new Date().toISOString(),
-      };
-      return {
-        token: 'mock-jwt-token-' + Date.now(),
-        user: found,
-      };
+        password: data.password,
+      });
+      const result = response.data;
+      if (typeof window !== 'undefined' && result.token) {
+        localStorage.setItem('fixmyarea_jwt_token', result.token);
+      }
+      return result;
     }
+
+    // Demo Mode Fallback
+    const found = MOCK_USERS.find((u) => u.email.toLowerCase() === data.email.toLowerCase()) || {
+      id: `user-${Date.now()}`,
+      name: data.email.split('@')[0],
+      email: data.email,
+      role: (data.role || 'Citizen') as UserRole,
+      createdAt: new Date().toISOString().split('T')[0],
+    };
+
+    const mockToken = 'mock-jwt-token-' + Date.now();
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('fixmyarea_jwt_token', mockToken);
+    }
+
+    return {
+      token: mockToken,
+      user: found,
+    };
   },
 
   async register(data: RegisterRequest): Promise<{ token: string; user: User }> {
-    try {
-      const response = await apiClient.post('/auth/register', data);
-      return response.data;
-    } catch {
-      const newUser: User = {
-        id: `citizen-${Date.now()}`,
-        name: data.name,
+    if (!IS_DEMO_MODE) {
+      const response = await apiClient.post('/auth/register', {
+        fullName: data.fullName,
         email: data.email,
-        role: 'Citizen',
+        password: data.password,
         phone: data.phone,
-        createdAt: new Date().toISOString().split('T')[0],
-      };
-      return {
-        token: 'mock-jwt-token-' + Date.now(),
-        user: newUser,
-      };
+      });
+      const result = response.data;
+      if (typeof window !== 'undefined' && result.token) {
+        localStorage.setItem('fixmyarea_jwt_token', result.token);
+      }
+      return result;
     }
+
+    // Demo Mode Fallback
+    const newUser: User = {
+      id: `citizen-${Date.now()}`,
+      name: data.fullName,
+      email: data.email,
+      role: 'Citizen',
+      phone: data.phone,
+      createdAt: new Date().toISOString().split('T')[0],
+    };
+
+    const mockToken = 'mock-jwt-token-' + Date.now();
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('fixmyarea_jwt_token', mockToken);
+    }
+
+    return {
+      token: mockToken,
+      user: newUser,
+    };
   },
 
   async getCurrentUser(): Promise<User> {
-    try {
+    if (!IS_DEMO_MODE) {
       const response = await apiClient.get('/auth/me');
       return response.data;
-    } catch {
-      return MOCK_USERS[0];
     }
+
+    return MOCK_USERS[0];
   },
 };

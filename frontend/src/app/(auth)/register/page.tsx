@@ -23,7 +23,7 @@ type RegisterFormValues = z.infer<typeof registerSchema>;
 
 export default function RegisterPage() {
   const router = useRouter();
-  const { loginAsRole } = useAuth();
+  const { registerCitizen } = useAuth();
   const { showToast } = useToast();
   const [loading, setLoading] = useState(false);
 
@@ -35,15 +35,19 @@ export default function RegisterPage() {
     resolver: zodResolver(registerSchema),
   });
 
-  const onSubmit = (data: RegisterFormValues) => {
+  const onSubmit = async (data: RegisterFormValues) => {
     setLoading(true);
 
-    setTimeout(() => {
-      setLoading(false);
-      loginAsRole('Citizen');
-      showToast(`Account created for ${data.name}! Welcome to FixMyArea.`, 'success');
+    try {
+      const user = await registerCitizen(data.name, data.email, data.password, data.phone);
+      showToast(`Account created for ${user.name}! Welcome to FixMyArea.`, 'success');
       router.push('/citizen/dashboard');
-    }, 600);
+    } catch (err: any) {
+      const errorMsg = err.response?.data?.message || 'Registration failed. Email address may already be in use.';
+      showToast(errorMsg, 'error');
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (

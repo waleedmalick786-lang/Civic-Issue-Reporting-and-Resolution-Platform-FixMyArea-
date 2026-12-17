@@ -25,7 +25,7 @@ function LoginFormInner() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const redirect = searchParams?.get('redirect');
-  const { loginAsRole } = useAuth();
+  const { login } = useAuth();
   const { showToast } = useToast();
   const [loading, setLoading] = useState(false);
 
@@ -52,24 +52,17 @@ function LoginFormInner() {
     { role: 'SuperAdmin', email: 'admin@fixmyarea.com', label: 'Super Admin', icon: Shield },
   ];
 
-  const onSubmit = (data: LoginFormValues) => {
+  const onSubmit = async (data: LoginFormValues) => {
     setLoading(true);
 
-    setTimeout(() => {
-      setLoading(false);
-
-      let role: UserRole = 'Citizen';
-      if (data.email.includes('admin')) role = 'SuperAdmin';
-      else if (data.email.includes('officer')) role = 'DepartmentOfficer';
-      else if (data.email.includes('worker')) role = 'FieldWorker';
-
-      loginAsRole(role);
-      showToast(`Welcome back! Logged in as ${role}.`, 'success');
+    try {
+      const user = await login(data.email, data.password);
+      showToast(`Welcome back, ${user.name || 'User'}! Authenticated as ${user.role}.`, 'success');
 
       if (redirect) {
         router.push(redirect);
       } else {
-        switch (role) {
+        switch (user.role) {
           case 'SuperAdmin':
             router.push('/admin/dashboard');
             break;
@@ -79,14 +72,20 @@ function LoginFormInner() {
           case 'FieldWorker':
             router.push('/worker/dashboard');
             break;
+          case 'Citizen':
           default:
             router.push('/citizen/dashboard');
+            break;
         }
       }
-    }, 500);
+    } catch (err: any) {
+      const errorMsg = err.response?.data?.message || 'Login failed. Invalid email address or password.';
+      showToast(errorMsg, 'error');
+    } finally {
+      setLoading(false);
+    }
   };
 
-  // Preset demo credentials into the form fields without auto-logging in
   const fillDemoCredentials = (item: (typeof rolesDemo)[0]) => {
     setValue('email', item.email, { shouldValidate: true });
     setValue('password', 'password123', { shouldValidate: true });
@@ -104,7 +103,7 @@ function LoginFormInner() {
       {/* Quick Preset Selector */}
       <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5">
         <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 block text-center">
-          ⚡ Demo Email Presets (Click to autofill)
+          ⚡ Quick Email Presets (Click to autofill)
         </span>
         <div className="grid grid-cols-2 gap-2">
           {rolesDemo.map((item) => {
