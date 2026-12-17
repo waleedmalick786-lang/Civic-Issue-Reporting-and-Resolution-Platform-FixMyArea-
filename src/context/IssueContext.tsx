@@ -6,6 +6,7 @@ import { MOCK_ISSUES } from '@/mock-data';
 
 interface IssueContextType {
   issues: Issue[];
+  isHydrated: boolean;
   addIssue: (
     newIssue: Omit<
       Issue,
@@ -30,31 +31,37 @@ interface IssueContextType {
   resetDemoData: () => void;
 }
 
-const STORAGE_KEY = 'fixmyarea_demo_issues_v2';
+const STORAGE_KEY = 'fixmyarea_demo_issues_v3';
 
 const IssueContext = createContext<IssueContextType | undefined>(undefined);
 
 export const IssueProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
+  // Lazy initial state avoids set-state-in-effect issues
   const [issues, setIssues] = useState<Issue[]>(() => {
     if (typeof window !== 'undefined') {
-      const saved = localStorage.getItem(STORAGE_KEY);
-      if (saved) {
-        try {
-          return JSON.parse(saved);
-        } catch {
-          // Fallback if parsing fails
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            return parsed;
+          }
         }
+      } catch {
+        // Fallback
       }
     }
     return MOCK_ISSUES;
   });
 
-  // Sync to localStorage
+  const [isHydrated] = useState<boolean>(() => typeof window !== 'undefined');
+
+  // Sync state changes to localStorage
   useEffect(() => {
-    if (typeof window !== 'undefined') {
+    if (isHydrated && typeof window !== 'undefined') {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(issues));
     }
-  }, [issues]);
+  }, [issues, isHydrated]);
 
   const addIssue = (
     input: Omit<
@@ -256,6 +263,7 @@ export const IssueProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     <IssueContext.Provider
       value={{
         issues,
+        isHydrated,
         addIssue,
         updateIssueStatus,
         assignWorkerToIssue,

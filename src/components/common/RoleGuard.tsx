@@ -12,18 +12,21 @@ interface RoleGuardProps {
 }
 
 export const RoleGuard: React.FC<RoleGuardProps> = ({ requiredRole, children }) => {
-  const { currentUser, role, isAuthenticated } = useAuth();
+  const { role, isAuthenticated, isInitialized } = useAuth();
   const router = useRouter();
   const pathname = usePathname();
 
   useEffect(() => {
-    // If not authenticated, redirect to login
+    // Wait until AuthContext finishes client-side hydration from localStorage
+    if (!isInitialized) return;
+
+    // If not authenticated, redirect to login page
     if (!isAuthenticated || !role) {
       router.push(`/login?redirect=${encodeURIComponent(pathname)}`);
       return;
     }
 
-    // If role doesn't match requiredRole, redirect to proper portal
+    // If logged in with a different role, redirect to proper portal
     if (role !== requiredRole) {
       switch (role) {
         case 'SuperAdmin':
@@ -41,12 +44,13 @@ export const RoleGuard: React.FC<RoleGuardProps> = ({ requiredRole, children }) 
           break;
       }
     }
-  }, [isAuthenticated, role, requiredRole, router, pathname]);
+  }, [isInitialized, isAuthenticated, role, requiredRole, router, pathname]);
 
-  if (!isAuthenticated || role !== requiredRole) {
+  // Render spinner while checking auth hydration
+  if (!isInitialized || !isAuthenticated || role !== requiredRole) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-slate-50">
-        <LoadingSpinner label={`Redirecting to ${requiredRole} Portal...`} />
+        <LoadingSpinner label={`Authenticating ${requiredRole} Portal...`} />
       </div>
     );
   }

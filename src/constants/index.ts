@@ -3,10 +3,11 @@ import { IssueCategory, IssuePriority, IssueStatus } from '@/types';
 export const APP_NAME = 'FixMyArea';
 export const APP_TAGLINE = 'Report It. Track It. Fix It.';
 
+// Configurable regional map initial center (Rawalpindi / Islamabad region default)
 export const DEFAULT_MAP_CENTER = {
-  lat: 28.6139,
-  lng: 77.2090,
-  zoom: 13,
+  lat: Number(process.env.NEXT_PUBLIC_DEFAULT_MAP_LAT) || 33.5970,
+  lng: Number(process.env.NEXT_PUBLIC_DEFAULT_MAP_LNG) || 73.0479,
+  zoom: Number(process.env.NEXT_PUBLIC_DEFAULT_MAP_ZOOM) || 13,
 };
 
 export const ISSUE_CATEGORIES: IssueCategory[] = [

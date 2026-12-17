@@ -1,11 +1,11 @@
 'use client';
 
 import React, { useRef } from 'react';
-import { Upload, X, Image as ImageIcon, AlertCircle } from 'lucide-react';
+import { Upload, X } from 'lucide-react';
 import { useToast } from '@/context/ToastContext';
 
 interface ImageFilePickerProps {
-  images: string[]; // Base64 or Object URL strings
+  images: string[]; // Base64 strings or Object URLs
   onChange: (images: string[], files?: File[]) => void;
   maxFiles?: number;
   label?: string;
@@ -25,37 +25,68 @@ export const ImageFilePicker: React.FC<ImageFilePickerProps> = ({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { showToast } = useToast();
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const selectedFiles = e.target.files;
     if (!selectedFiles || selectedFiles.length === 0) return;
 
-    const validNewImages: string[] = [];
+    const remainingSlots = maxFiles - images.length;
+    if (remainingSlots <= 0) {
+      showToast(`Maximum limit of ${maxFiles} image(s) reached.`, 'warning');
+      if (fileInputRef.current) fileInputRef.current.value = '';
+      return;
+    }
+
+    const filesToProcess = Array.from(selectedFiles).slice(0, remainingSlots);
+    if (selectedFiles.length > remainingSlots) {
+      showToast(`Only the first ${remainingSlots} image(s) were selected to respect the ${maxFiles} image limit.`, 'info');
+    }
+
     const validFiles: File[] = [];
 
-    Array.from(selectedFiles).forEach((file) => {
+    for (const file of filesToProcess) {
       if (!ALLOWED_TYPES.includes(file.type)) {
         showToast(`Invalid file type "${file.name}". Only PNG, JPG, JPEG, and WEBP images are allowed.`, 'error');
-        return;
+        continue;
       }
 
       if (file.size > MAX_FILE_SIZE_BYTES) {
         showToast(`File "${file.name}" exceeds 5MB limit. Please select a smaller image.`, 'error');
-        return;
+        continue;
       }
 
       validFiles.push(file);
-      const reader = new FileReader();
-      reader.onload = (event) => {
-        if (event.target?.result) {
-          const resultStr = event.target.result as string;
-          onChange([...images, resultStr]);
-        }
-      };
-      reader.readAsDataURL(file);
-    });
+    }
 
-    // Reset input
-    if (fileInputRef.current) fileInputRef.current.value = '';
+    if (validFiles.length === 0) {
+      if (fileInputRef.current) fileInputRef.current.value = '';
+      return;
+    }
+
+    // Process FileReader asynchronously with Promise.all
+    const readPromises = validFiles.map(
+      (file) =>
+        new Promise<string>((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = (evt) => {
+            if (evt.target?.result) {
+              resolve(evt.target.result as string);
+            } else {
+              reject(new Error('Failed to read file'));
+            }
+          };
+          reader.onerror = () => reject(new Error('File reading error'));
+          reader.readAsDataURL(file);
+        })
+    );
+
+    try {
+      const newBase64Images = await Promise.all(readPromises);
+      onChange([...images, ...newBase64Images], validFiles);
+    } catch {
+      showToast('Error reading selected image files.', 'error');
+    } finally {
+      if (fileInputRef.current) fileInputRef.current.value = '';
+    }
   };
 
   const handleRemove = (index: number) => {

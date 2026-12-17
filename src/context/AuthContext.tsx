@@ -8,16 +8,43 @@ interface AuthContextType {
   currentUser: User | null;
   role: UserRole | null;
   isAuthenticated: boolean;
+  isInitialized: boolean;
   loginAsRole: (role: UserRole) => User | null;
   logout: () => void;
 }
 
+const USER_STORAGE_KEY = 'fixmyarea_demo_user_v1';
+const ROLE_STORAGE_KEY = 'fixmyarea_demo_role_v1';
+
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
-  // Unauthenticated by default so Landing page shows Login / Register buttons
-  const [currentUser, setCurrentUser] = useState<User | null>(null);
-  const [role, setRole] = useState<UserRole | null>(null);
+  // Lazy initializers compute state once on client mount without set-state-in-effect
+  const [currentUser, setCurrentUser] = useState<User | null>(() => {
+    if (typeof window !== 'undefined') {
+      try {
+        const savedUser = localStorage.getItem(USER_STORAGE_KEY);
+        return savedUser ? JSON.parse(savedUser) : null;
+      } catch {
+        return null;
+      }
+    }
+    return null;
+  });
+
+  const [role, setRole] = useState<UserRole | null>(() => {
+    if (typeof window !== 'undefined') {
+      try {
+        const savedRole = localStorage.getItem(ROLE_STORAGE_KEY) as UserRole | null;
+        return savedRole || null;
+      } catch {
+        return null;
+      }
+    }
+    return null;
+  });
+
+  const [isInitialized] = useState<boolean>(() => typeof window !== 'undefined');
 
   const loginAsRole = (selectedRole: UserRole): User | null => {
     const foundUser = MOCK_USERS.find((u) => u.role === selectedRole) || {
@@ -30,12 +57,22 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
 
     setCurrentUser(foundUser);
     setRole(selectedRole);
+
+    if (typeof window !== 'undefined') {
+      localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(foundUser));
+      localStorage.setItem(ROLE_STORAGE_KEY, selectedRole);
+    }
+
     return foundUser;
   };
 
   const logout = () => {
     setCurrentUser(null);
     setRole(null);
+    if (typeof window !== 'undefined') {
+      localStorage.removeItem(USER_STORAGE_KEY);
+      localStorage.removeItem(ROLE_STORAGE_KEY);
+    }
   };
 
   return (
@@ -44,6 +81,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         currentUser,
         role,
         isAuthenticated: !!currentUser,
+        isInitialized,
         loginAsRole,
         logout,
       }}
