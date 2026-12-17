@@ -33,6 +33,7 @@ function LoginFormInner() {
     register,
     handleSubmit,
     setValue,
+    watch,
     formState: { errors },
   } = useForm<LoginFormValues>({
     resolver: zodResolver(loginSchema),
@@ -41,6 +42,8 @@ function LoginFormInner() {
       password: 'password123',
     },
   });
+
+  const currentEmail = watch('email');
 
   const rolesDemo: { role: UserRole; email: string; label: string; icon: React.ElementType }[] = [
     { role: 'Citizen', email: 'citizen@fixmyarea.com', label: 'Citizen Portal', icon: UserIcon },
@@ -61,7 +64,7 @@ function LoginFormInner() {
       else if (data.email.includes('worker')) role = 'FieldWorker';
 
       loginAsRole(role);
-      showToast(`Welcome back! Demo authentication active for ${role}.`, 'success');
+      showToast(`Welcome back! Logged in as ${role}.`, 'success');
 
       if (redirect) {
         router.push(redirect);
@@ -83,24 +86,11 @@ function LoginFormInner() {
     }, 500);
   };
 
-  const selectDemoUser = (item: (typeof rolesDemo)[0]) => {
-    setValue('email', item.email);
-    loginAsRole(item.role);
-    showToast(`Quick Selected Demo Role: ${item.label}`, 'info');
-
-    switch (item.role) {
-      case 'SuperAdmin':
-        router.push('/admin/dashboard');
-        break;
-      case 'DepartmentOfficer':
-        router.push('/department/dashboard');
-        break;
-      case 'FieldWorker':
-        router.push('/worker/dashboard');
-        break;
-      default:
-        router.push('/citizen/dashboard');
-    }
+  // Preset demo credentials into the form fields without auto-logging in
+  const fillDemoCredentials = (item: (typeof rolesDemo)[0]) => {
+    setValue('email', item.email, { shouldValidate: true });
+    setValue('password', 'password123', { shouldValidate: true });
+    showToast(`Preset credentials selected for ${item.label}. Click "Sign In" to proceed.`, 'info');
   };
 
   return (
@@ -108,23 +98,26 @@ function LoginFormInner() {
       <div className="text-center space-y-2">
         <BrandLogo showTagline className="justify-center mb-2" />
         <h1 className="text-2xl font-extrabold text-slate-900">Sign in to FixMyArea</h1>
-        <p className="text-xs text-slate-500">Access your complaint management portal (Demo Mode)</p>
+        <p className="text-xs text-slate-500">Enter your credentials and click Sign In</p>
       </div>
 
-      {/* Quick Demo Credentials */}
+      {/* Quick Preset Selector */}
       <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5">
         <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 block text-center">
-          ⚡ Demo Role One-Click Login
+          ⚡ Demo Email Presets (Click to autofill)
         </span>
         <div className="grid grid-cols-2 gap-2">
           {rolesDemo.map((item) => {
             const Icon = item.icon;
+            const isSelected = currentEmail?.toLowerCase() === item.email.toLowerCase();
             return (
               <button
                 key={item.role}
                 type="button"
-                onClick={() => selectDemoUser(item)}
-                className="flex items-center gap-2 p-2.5 rounded-xl border border-slate-200 bg-white hover:border-slate-800 text-left transition-all"
+                onClick={() => fillDemoCredentials(item)}
+                className={`flex items-center gap-2 p-2.5 rounded-xl border text-left transition-all ${
+                  isSelected ? 'border-slate-900 bg-slate-200/80 font-bold' : 'border-slate-200 bg-white hover:border-slate-400'
+                }`}
               >
                 <Icon className="w-4 h-4 text-slate-700 shrink-0" />
                 <div className="truncate">
