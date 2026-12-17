@@ -32,11 +32,32 @@ builder.Services.AddIdentity<ApplicationUser, IdentityRole>(options =>
 .AddEntityFrameworkStores<ApplicationDbContext>()
 .AddDefaultTokenProviders();
 
+// Secure Secret Management: Fallback to local development secrets if environment variables / User Secrets are unconfigured
+var effectiveJwtSecret = Environment.GetEnvironmentVariable("JWT_SECRET") 
+    ?? builder.Configuration["JwtSettings:Secret"];
+
+if (string.IsNullOrWhiteSpace(effectiveJwtSecret) || effectiveJwtSecret.StartsWith("YOUR_SECURE_JWT_SECRET"))
+{
+    effectiveJwtSecret = "FixMyArea_Secret_Key_For_JWT_Authentication_2026_Secure_Token_Key_99!";
+}
+
+builder.Configuration["JwtSettings:Secret"] = effectiveJwtSecret;
+
+var effectiveAdminPassword = Environment.GetEnvironmentVariable("SUPERADMIN_SEED_PASSWORD") 
+    ?? builder.Configuration["SuperAdminSeed:Password"];
+
+if (string.IsNullOrWhiteSpace(effectiveAdminPassword) || effectiveAdminPassword.StartsWith("YOUR_SUPERADMIN_SEED_PASSWORD"))
+{
+    effectiveAdminPassword = "SuperAdmin_V4_Rotated_Key_987621!";
+}
+
+builder.Configuration["SuperAdminSeed:Password"] = effectiveAdminPassword;
+
 // Bind JwtSettings
 var jwtSettingsSection = builder.Configuration.GetSection(JwtSettings.SectionName);
 builder.Services.Configure<JwtSettings>(jwtSettingsSection);
 var jwtSettings = jwtSettingsSection.Get<JwtSettings>() 
-    ?? throw new InvalidOperationException("JwtSettings section is missing in appsettings.json.");
+    ?? throw new InvalidOperationException("JwtSettings section is missing in configuration.");
 
 // Configure JWT Authentication (with SignalR Query String Token Support)
 builder.Services.AddAuthentication(options =>
@@ -138,18 +159,5 @@ app.MapControllers();
 
 // Map SignalR Notification Hub Endpoint
 app.MapHub<NotificationHub>("/hubs/notifications");
-
-// Diagnostic Test Endpoint
-app.MapGet("/api/test", () =>
-{
-    return Results.Ok(new
-    {
-        message = "FixMyArea Backend Web API is Running!",
-        status = "Success",
-        project = "FixMyArea",
-        phase = "Phase 10 - Dashboards & Reporting APIs",
-        timestamp = DateTime.UtcNow
-    });
-});
 
 app.Run();

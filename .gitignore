@@ -32,6 +32,18 @@ yarn-error.log*
 .vscode/
 .idea/
 
+# Database Backups and Files
+*.mdf
+*.ldf
+*.bak
+
+# Certificates and Keys
+*.pem
+*.key
+*.pfx
+*.cer
+*.crt
+
 # .NET Build outputs
 **/bin/
 **/obj/

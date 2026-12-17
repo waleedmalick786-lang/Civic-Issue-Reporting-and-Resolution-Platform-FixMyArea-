@@ -1,0 +1,75 @@
+name: FixMyArea Security & Build Verification CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  backend-build-and-audit:
+    name: ASP.NET Core Backend Build & Vulnerability Check
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Restore Backend Dependencies
+        run: dotnet restore backend/FixMyArea.Api/FixMyArea.Api.csproj
+
+      - name: Build Backend Project
+        run: dotnet build backend/FixMyArea.Api/FixMyArea.Api.csproj --configuration Release
+
+      - name: Check Vulnerable Packages
+        run: dotnet list backend/FixMyArea.Api/FixMyArea.Api.csproj package --vulnerable --include-transitive
+
+  frontend-build-and-audit:
+    name: Next.js Frontend Build & Security Audit
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js Environment
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install Frontend Dependencies
+        run: npm ci
+        working-directory: ./frontend
+
+      - name: Run npm Audit
+        run: npm audit --audit-level=high
+        working-directory: ./frontend
+
+      - name: Build Next.js Production Bundle
+        run: npm run build
+        working-directory: ./frontend
+        env:
+          NEXT_PUBLIC_API_URL: http://localhost:5193/api
+          NEXT_PUBLIC_DEMO_MODE: 'false'
+
+  secret-scanning:
+    name: Gitleaks Secret Scanning
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Run Gitleaks Security Scan
+        uses: zricethezav/gitleaks-action@v8.18.2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

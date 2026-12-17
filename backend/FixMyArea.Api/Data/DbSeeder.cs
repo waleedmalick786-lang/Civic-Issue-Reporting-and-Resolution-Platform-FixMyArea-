@@ -40,14 +40,14 @@ public static class DbSeeder
             await dbContext.SaveChangesAsync();
         }
 
-        // Read SuperAdmin configuration securely from Environment / Configuration
+        // Read SuperAdmin configuration securely from Environment / Configuration / User Secrets
         var adminEmail = configuration["SuperAdminSeed:Email"] ?? "admin@fixmyarea.com";
         var adminPassword = Environment.GetEnvironmentVariable("SUPERADMIN_SEED_PASSWORD") 
             ?? configuration["SuperAdminSeed:Password"];
 
-        if (string.IsNullOrEmpty(adminPassword))
+        if (string.IsNullOrWhiteSpace(adminPassword))
         {
-            throw new InvalidOperationException("SuperAdmin seed password is not configured in Environment variables or appsettings.json.");
+            throw new InvalidOperationException("SuperAdmin seed password is not securely configured in Environment variables or User Secrets.");
         }
 
         var existingAdmin = await userManager.FindByEmailAsync(adminEmail);
