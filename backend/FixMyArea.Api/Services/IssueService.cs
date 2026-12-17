@@ -1,0 +1,244 @@
+using Microsoft.EntityFrameworkCore;
+using FixMyArea.Api.Data;
+using FixMyArea.Api.DTOs.Issues;
+using FixMyArea.Api.Enums;
+using FixMyArea.Api.Interfaces;
+using FixMyArea.Api.Models.Assignment;
+using FixMyArea.Api.Models.Issue;
+
+namespace FixMyArea.Api.Services;
+
+public class IssueService : IIssueService
+{
+    private readonly ApplicationDbContext _context;
+    private readonly IFileStorageService _fileStorageService;
+
+    public IssueService(ApplicationDbContext context, IFileStorageService fileStorageService)
+    {
+        _context = context;
+        _fileStorageService = fileStorageService;
+    }
+
+    public async Task<IEnumerable<IssueDto>> GetIssuesAsync(
+        string? category = null,
+        IssueStatus? status = null,
+        IssuePriority? priority = null,
+        string? search = null,
+        string? currentUserId = null)
+    {
+        var query = _context.Issues
+            .Include(i => i.Category)
+            .Include(i => i.Citizen)
+            .Include(i => i.Department)
+            .Include(i => i.AssignedWorker)
+            .Include(i => i.Images)
+            .Include(i => i.Votes)
+            .AsQueryable();
+
+        if (!string.IsNullOrWhiteSpace(category))
+        {
+            query = query.Where(i => i.Category.Name.ToLower() == category.ToLower() || i.Category.Id.ToString() == category);
+        }
+
+        if (status.HasValue)
+        {
+            query = query.Where(i => i.Status == status.Value);
+        }
+
+        if (priority.HasValue)
+        {
+            query = query.Where(i => i.Priority == priority.Value);
+        }
+
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var term = search.ToLower();
+            query = query.Where(i =>
+                i.Title.ToLower().Contains(term) ||
+                i.Description.ToLower().Contains(term) ||
+                i.TrackingNumber.ToLower().Contains(term) ||
+                i.Address.ToLower().Contains(term));
+        }
+
+        var issues = await query.OrderByDescending(i => i.CreatedAt).ToListAsync();
+        return issues.Select(i => MapToDto(i, currentUserId));
+    }
+
+    public async Task<IssueDto?> GetIssueByIdAsync(Guid id, string? currentUserId = null)
+    {
+        var issue = await _context.Issues
+            .Include(i => i.Category)
+            .Include(i => i.Citizen)
+            .Include(i => i.Department)
+            .Include(i => i.AssignedWorker)
+            .Include(i => i.Images)
+            .Include(i => i.Votes)
+            .FirstOrDefaultAsync(i => i.Id == id);
+
+        if (issue == null) return null;
+
+        return MapToDto(issue, currentUserId);
+    }
+
+    public async Task<IEnumerable<IssueDto>> GetCitizenIssuesAsync(string citizenId)
+    {
+        var issues = await _context.Issues
+            .Include(i => i.Category)
+            .Include(i => i.Citizen)
+            .Include(i => i.Department)
+            .Include(i => i.AssignedWorker)
+            .Include(i => i.Images)
+            .Include(i => i.Votes)
+            .Where(i => i.CitizenId == citizenId)
+            .OrderByDescending(i => i.CreatedAt)
+            .ToListAsync();
+
+        return issues.Select(i => MapToDto(i, citizenId));
+    }
+
+    public async Task<IssueDto> CreateIssueAsync(string citizenId, CreateIssueDto dto)
+    {
+        var citizen = await _context.Users.FindAsync(citizenId);
+        if (citizen == null)
+        {
+            throw new KeyNotFoundException("Citizen account not found.");
+        }
+
+        var category = await _context.IssueCategories.FindAsync(dto.CategoryId);
+        if (category == null || !category.IsActive)
+        {
+            throw new InvalidOperationException("Selected category does not exist or is inactive.");
+        }
+
+        // Generate sequential unique tracking number: FMA-2026-0001
+        var trackingNumber = await GenerateTrackingNumberAsync();
+
+        var issue = new Issue
+        {
+            TrackingNumber = trackingNumber,
+            Title = dto.Title,
+            Description = dto.Description,
+            CategoryId = dto.CategoryId,
+            Status = IssueStatus.Pending,
+            Priority = IssuePriority.Medium,
+            Latitude = dto.Latitude,
+            Longitude = dto.Longitude,
+            Address = dto.Address,
+            Landmark = dto.Landmark,
+            CitizenId = citizenId,
+            CreatedAt = DateTime.UtcNow,
+            UpdatedAt = DateTime.UtcNow
+        };
+
+        // Handle uploaded image files
+        if (dto.ImageFiles != null && dto.ImageFiles.Count > 0)
+        {
+            foreach (var file in dto.ImageFiles)
+            {
+                var relativePath = await _fileStorageService.SaveImageAsync(file);
+                issue.Images.Add(new IssueImage { ImagePath = relativePath });
+            }
+        }
+
+        // Handle Base64 image strings if supplied
+        if (dto.Base64Images != null && dto.Base64Images.Count > 0)
+        {
+            foreach (var base64 in dto.Base64Images)
+            {
+                if (!string.IsNullOrWhiteSpace(base64))
+                {
+                    var relativePath = await _fileStorageService.SaveBase64ImageAsync(base64);
+                    issue.Images.Add(new IssueImage { ImagePath = relativePath });
+                }
+            }
+        }
+
+        // Initial Timeline Event
+        issue.StatusHistory.Add(new IssueStatusHistory
+        {
+            Title = "Issue Reported",
+            Description = "Submitted by citizen with location coordinates.",
+            Status = IssueStatus.Pending,
+            ActorId = citizenId,
+            ActorName = citizen.FullName,
+            ActorRole = "Citizen",
+            Timestamp = DateTime.UtcNow
+        });
+
+        _context.Issues.Add(issue);
+        await _context.SaveChangesAsync();
+
+        return MapToDto(issue, citizenId);
+    }
+
+    public async Task<IssueDto> UpdateIssueAsync(Guid id, string userId, bool isSuperAdmin, UpdateIssueDto dto)
+    {
+        var issue = await _context.Issues
+            .Include(i => i.Category)
+            .Include(i => i.Citizen)
+            .Include(i => i.Department)
+            .Include(i => i.AssignedWorker)
+            .Include(i => i.Images)
+            .Include(i => i.Votes)
+            .FirstOrDefaultAsync(i => i.Id == id);
+
+        if (issue == null)
+        {
+            throw new KeyNotFoundException("Issue not found.");
+        }
+
+        if (issue.CitizenId != userId && !isSuperAdmin)
+        {
+            throw new UnauthorizedAccessException("You are not authorized to edit this complaint.");
+        }
+
+        issue.Title = dto.Title;
+        issue.Description = dto.Description;
+        issue.Landmark = dto.Landmark;
+        issue.UpdatedAt = DateTime.UtcNow;
+
+        await _context.SaveChangesAsync();
+
+        return MapToDto(issue, userId);
+    }
+
+    private async Task<string> GenerateTrackingNumberAsync()
+    {
+        var year = DateTime.UtcNow.Year;
+        var count = await _context.Issues.CountAsync() + 1;
+        return $"FMA-{year}-{count:D4}";
+    }
+
+    private static IssueDto MapToDto(Issue issue, string? currentUserId = null)
+    {
+        return new IssueDto
+        {
+            Id = issue.Id,
+            TrackingNumber = issue.TrackingNumber,
+            Title = issue.Title,
+            Description = issue.Description,
+            Category = issue.Category?.Name ?? "General",
+            CategoryId = issue.CategoryId,
+            Status = issue.Status,
+            Priority = issue.Priority,
+            Latitude = issue.Latitude,
+            Longitude = issue.Longitude,
+            Address = issue.Address,
+            Landmark = issue.Landmark,
+            CitizenId = issue.CitizenId,
+            CitizenName = issue.Citizen?.FullName ?? "Citizen",
+            CitizenEmail = issue.Citizen?.Email ?? string.Empty,
+            DepartmentId = issue.DepartmentId,
+            DepartmentName = issue.Department?.Name,
+            AssignedWorkerId = issue.AssignedWorkerId,
+            AssignedWorkerName = issue.AssignedWorker?.FullName,
+            RejectionReason = issue.RejectionReason,
+            UpvotesCount = issue.Votes?.Count ?? 0,
+            HasUpvoted = !string.IsNullOrEmpty(currentUserId) && (issue.Votes?.Any(v => v.CitizenId == currentUserId) ?? false),
+            Images = issue.Images.Select(img => img.ImagePath).ToList(),
+            CreatedAt = issue.CreatedAt,
+            UpdatedAt = issue.UpdatedAt,
+            ResolvedAt = issue.ResolvedAt
+        };
+    }
+}

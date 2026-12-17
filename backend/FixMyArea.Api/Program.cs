@@ -61,6 +61,8 @@ builder.Services.AddAuthentication(options =>
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<IDepartmentService, DepartmentService>();
 builder.Services.AddScoped<IUserService, UserService>();
+builder.Services.AddScoped<IFileStorageService, FileStorageService>();
+builder.Services.AddScoped<IIssueService, IssueService>();
 
 // Add Controllers & Native .NET 10 OpenAPI
 builder.Services.AddControllers();
@@ -80,7 +82,7 @@ builder.Services.AddCors(options =>
 
 var app = builder.Build();
 
-// Seed Roles and SuperAdmin user
+// Seed Roles, Categories, and SuperAdmin user
 using (var scope = app.Services.CreateScope())
 {
     var services = scope.ServiceProvider;
@@ -118,7 +120,7 @@ app.MapGet("/api/test", () =>
         message = "FixMyArea Backend Web API is Running!",
         status = "Success",
         project = "FixMyArea",
-        phase = "Phase 4 - User & Department Management",
+        phase = "Phase 5 - Issue Management APIs & Image Uploads",
         timestamp = DateTime.UtcNow
     });
 });

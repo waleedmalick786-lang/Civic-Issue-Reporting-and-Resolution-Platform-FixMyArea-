@@ -1,4 +1,6 @@
 using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+using FixMyArea.Api.Models.Issue;
 using FixMyArea.Api.Models.User;
 
 namespace FixMyArea.Api.Data;
@@ -9,6 +11,7 @@ public static class DbSeeder
     {
         var roleManager = serviceProvider.GetRequiredService<RoleManager<IdentityRole>>();
         var userManager = serviceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+        var dbContext = serviceProvider.GetRequiredService<ApplicationDbContext>();
 
         string[] roles = { "Citizen", "DepartmentOfficer", "FieldWorker", "SuperAdmin" };
 
@@ -20,9 +23,26 @@ public static class DbSeeder
             }
         }
 
+        // Seed Default Categories if empty
+        if (!await dbContext.IssueCategories.AnyAsync())
+        {
+            var categories = new[]
+            {
+                new IssueCategory { Name = "Roads & Potholes", Description = "Damaged roads, potholes, broken sidewalks", IconName = "Construction", Color = "#1E293B" },
+                new IssueCategory { Name = "Garbage & Waste", Description = "Uncollected garbage, illegal dumping, waste overflowing", IconName = "Trash2", Color = "#334155" },
+                new IssueCategory { Name = "Street Lighting", Description = "Broken streetlights, unlit dark spots", IconName = "Lightbulb", Color = "#475569" },
+                new IssueCategory { Name = "Water & Drainage", Description = "Pipeline leakages, clogged drains, sewage overflows", IconName = "Droplets", Color = "#1F2937" },
+                new IssueCategory { Name = "Public Infrastructure", Description = "Damaged benches, bus stops, traffic signals", IconName = "Building2", Color = "#374151" },
+                new IssueCategory { Name = "Parks & Trees", Description = "Fallen trees, overgrown foliage, damaged park equipment", IconName = "Trees", Color = "#4B5563" }
+            };
+
+            await dbContext.IssueCategories.AddRangeAsync(categories);
+            await dbContext.SaveChangesAsync();
+        }
+
         // Read SuperAdmin configuration securely from Environment / Configuration
         var adminEmail = configuration["SuperAdminSeed:Email"] ?? "admin@fixmyarea.com";
-        var adminPassword = configuration["SuperAdminSeed:Password"] ?? "SuperAdmin_SecureKey_2026!#";
+        var adminPassword = configuration["SuperAdminSeed:Password"] ?? "SuperAdmin_Production_Secure_Key_2026!#";
 
         var existingAdmin = await userManager.FindByEmailAsync(adminEmail);
 
@@ -46,13 +66,13 @@ public static class DbSeeder
         }
         else
         {
-            // Ensure existing user is in SuperAdmin role
+            // Ensure existing user has SuperAdmin role
             if (!await userManager.IsInRoleAsync(existingAdmin, "SuperAdmin"))
             {
                 await userManager.AddToRoleAsync(existingAdmin, "SuperAdmin");
             }
 
-            // Update password if current check fails
+            // Password rotation: verify or reset password to latest configured key
             var passwordValid = await userManager.CheckPasswordAsync(existingAdmin, adminPassword);
             if (!passwordValid)
             {

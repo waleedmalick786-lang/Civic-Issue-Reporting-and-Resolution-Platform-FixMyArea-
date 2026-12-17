@@ -34,13 +34,24 @@ public class UsersController : ControllerBase
 
     /// <summary>
     /// GET /api/users/{id}
+    /// Normal users can only access their own profile; SuperAdmin can access any user's profile.
     /// </summary>
     [HttpGet("{id}")]
     [Authorize]
     [ProducesResponseType(typeof(UserDetailDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetById(string id)
     {
+        var currentUserId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        var isSuperAdmin = User.IsInRole("SuperAdmin");
+
+        // Security Check 4: Restrict normal users to their own profile ID
+        if (currentUserId != id && !isSuperAdmin)
+        {
+            return Forbid();
+        }
+
         var user = await _userService.GetUserByIdAsync(id);
         if (user == null)
         {
@@ -93,6 +104,7 @@ public class UsersController : ControllerBase
 
     /// <summary>
     /// PUT /api/users/{id}
+    /// Normal users can only update permitted profile fields for their own account.
     /// </summary>
     [HttpPut("{id}")]
     [Authorize]
@@ -105,7 +117,7 @@ public class UsersController : ControllerBase
         var currentUserId = User.FindFirstValue(ClaimTypes.NameIdentifier);
         var isSuperAdmin = User.IsInRole("SuperAdmin");
 
-        // Prevent users from updating other user profiles unless SuperAdmin
+        // Security Check 5: Prevent updating other user profiles unless SuperAdmin
         if (currentUserId != id && !isSuperAdmin)
         {
             return Forbid();
