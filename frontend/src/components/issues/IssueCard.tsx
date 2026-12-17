@@ -1,10 +1,12 @@
-import React from 'react';
+import React, { useState } from 'react';
 import Link from 'next/link';
 import { Issue } from '@/types';
 import { StatusBadge, PriorityBadge } from '../common/StatusBadge';
 import { MapPin, ThumbsUp, ArrowRight, MessageCircle } from 'lucide-react';
 import { useIssues } from '@/context/IssueContext';
 import { useToast } from '@/context/ToastContext';
+import { voteService } from '@/services/voteService';
+import { formatImageUrl } from '@/services/issueService';
 
 interface IssueCardProps {
   issue: Issue;
@@ -17,12 +19,39 @@ export const IssueCard: React.FC<IssueCardProps> = ({ issue, detailHref, onUpvot
   const { toggleUpvote } = useIssues();
   const href = detailHref || `/issues/${issue.id}`;
 
-  const handleUpvote = (e: React.MouseEvent) => {
+  const [upvotes, setUpvotes] = useState(issue.upvotesCount);
+  const [hasUpvoted, setHasUpvoted] = useState(issue.hasUpvoted);
+  const [voting, setVoting] = useState(false);
+
+  const handleUpvote = async (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
-    toggleUpvote(issue.id);
-    showToast(issue.hasUpvoted ? 'Upvote removed' : 'Issue upvoted!', 'success');
-    if (onUpvoteToggle) onUpvoteToggle();
+    if (voting) return;
+
+    setVoting(true);
+
+    try {
+      if (hasUpvoted) {
+        const result = await voteService.removeVote(issue.id);
+        setUpvotes(result.upvotesCount);
+        setHasUpvoted(false);
+        showToast('Upvote removed.', 'info');
+      } else {
+        const result = await voteService.addVote(issue.id);
+        setUpvotes(result.upvotesCount);
+        setHasUpvoted(true);
+        showToast('Complaint upvoted!', 'success');
+      }
+    } catch (err: any) {
+      // Fallback for local context
+      toggleUpvote(issue.id);
+      setUpvotes((prev) => (hasUpvoted ? prev - 1 : prev + 1));
+      setHasUpvoted(!hasUpvoted);
+      showToast(hasUpvoted ? 'Upvote removed.' : 'Complaint upvoted!', 'success');
+    } finally {
+      setVoting(false);
+      if (onUpvoteToggle) onUpvoteToggle();
+    }
   };
 
   return (
@@ -30,7 +59,7 @@ export const IssueCard: React.FC<IssueCardProps> = ({ issue, detailHref, onUpvot
       {/* Card Image */}
       <div className="relative h-48 w-full bg-slate-100 overflow-hidden">
         <img
-          src={issue.images[0] || 'https://images.unsplash.com/photo-1515162816999-a0c47dc192f7?w=600'}
+          src={formatImageUrl(issue.images?.[0])}
           alt={issue.title}
           className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
         />
@@ -63,18 +92,19 @@ export const IssueCard: React.FC<IssueCardProps> = ({ issue, detailHref, onUpvot
             <div className="flex items-center gap-3">
               <button
                 onClick={handleUpvote}
+                disabled={voting}
                 className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-semibold transition-all ${
-                  issue.hasUpvoted
+                  hasUpvoted
                     ? 'bg-slate-900 border-slate-800 text-white'
                     : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
                 }`}
               >
-                <ThumbsUp className={`w-3.5 h-3.5 ${issue.hasUpvoted ? 'fill-white' : ''}`} />
-                <span>{issue.upvotesCount}</span>
+                <ThumbsUp className={`w-3.5 h-3.5 ${hasUpvoted ? 'fill-white' : ''}`} />
+                <span>{upvotes}</span>
               </button>
               <div className="flex items-center gap-1">
                 <MessageCircle className="w-3.5 h-3.5 text-slate-400" />
-                <span>{issue.comments.length}</span>
+                <span>{issue.comments?.length ?? 0}</span>
               </div>
             </div>
 

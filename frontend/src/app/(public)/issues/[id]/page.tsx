@@ -208,7 +208,7 @@ export default function IssueDetailsPage() {
           )}
 
           <div className="bg-white p-6 rounded-3xl border border-slate-200/90 shadow-xs">
-            <IssueCommentSection comments={issue.comments || []} onAddComment={handleAddComment} />
+            <IssueCommentSection issueId={issue.id} comments={issue.comments || []} onAddComment={handleAddComment} />
           </div>
         </div>
 
