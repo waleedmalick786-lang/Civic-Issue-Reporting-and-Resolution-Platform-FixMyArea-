@@ -141,8 +141,8 @@ public class IssueService : IIssueService
             }
         }
 
-        // Retry loop for multi-instance DB unique constraint concurrency safety
-        int maxRetries = 3;
+        // Concurrency Protection: Bounded retry loop handling SQL Server unique constraint collisions across processes
+        int maxRetries = 5;
         for (int attempt = 1; attempt <= maxRetries; attempt++)
         {
             var trackingNumber = await GenerateTrackingNumberAsync();
