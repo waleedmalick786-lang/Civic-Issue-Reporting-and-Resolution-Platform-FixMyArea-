@@ -54,13 +54,14 @@ public class IssuesController : ControllerBase
     }
 
     /// <summary>
-    /// GET /api/issues/my-issues
+    /// GET /api/issues/my-issues (Citizen Role Only)
     /// Retrieve issues submitted by the currently authenticated Citizen.
     /// </summary>
     [HttpGet("my-issues")]
-    [Authorize]
+    [Authorize(Roles = "Citizen")]
     [ProducesResponseType(typeof(IEnumerable<IssueDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> GetMyIssues()
     {
         var currentUserId = User.FindFirstValue(ClaimTypes.NameIdentifier);
@@ -74,15 +75,16 @@ public class IssuesController : ControllerBase
     }
 
     /// <summary>
-    /// POST /api/issues (JSON Payload)
+    /// POST /api/issues (Citizen Role Only - JSON Payload)
     /// Submit a new civic issue using JSON (with optional Base64 images).
     /// </summary>
     [HttpPost]
-    [Authorize]
+    [Authorize(Roles = "Citizen")]
     [Consumes("application/json")]
     [ProducesResponseType(typeof(IssueDto), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> CreateIssueJson([FromBody] CreateIssueDto dto)
     {
         var currentUserId = User.FindFirstValue(ClaimTypes.NameIdentifier);
@@ -111,15 +113,16 @@ public class IssuesController : ControllerBase
     }
 
     /// <summary>
-    /// POST /api/issues/upload (Multipart Form Data)
+    /// POST /api/issues/upload (Citizen Role Only - Multipart Form Data)
     /// Submit a new civic issue with direct multipart/form-data file uploads.
     /// </summary>
     [HttpPost("upload")]
-    [Authorize]
+    [Authorize(Roles = "Citizen")]
     [Consumes("multipart/form-data")]
     [ProducesResponseType(typeof(IssueDto), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> CreateIssueForm([FromForm] CreateIssueDto dto)
     {
         var currentUserId = User.FindFirstValue(ClaimTypes.NameIdentifier);

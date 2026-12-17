@@ -23,18 +23,30 @@ public class FileStorageService : IFileStorageService
 
         if (file.Length > MAX_FILE_SIZE_BYTES)
         {
-            throw new ArgumentException($"File size exceeds maximum allowed limit of 5MB.");
+            throw new ArgumentException("File size exceeds maximum allowed limit of 5MB.");
         }
 
         var extension = Path.GetExtension(file.FileName).ToLowerInvariant();
         if (string.IsNullOrEmpty(extension) || !ALLOWED_EXTENSIONS.Contains(extension))
         {
-            throw new ArgumentException($"Invalid file extension. Allowed formats: PNG, JPG, JPEG, WEBP.");
+            throw new ArgumentException("Invalid file extension. Allowed formats: PNG, JPG, JPEG, WEBP.");
         }
 
         if (!ALLOWED_MIME_TYPES.Contains(file.ContentType.ToLowerInvariant()))
         {
             throw new ArgumentException($"Invalid file content type '{file.ContentType}'. Allowed formats: PNG, JPG, JPEG, WEBP.");
+        }
+
+        // Security Check: Verify magic header bytes to reject executable binary signatures
+        using (var headerStream = file.OpenReadStream())
+        {
+            byte[] header = new byte[8];
+            int bytesRead = await headerStream.ReadAsync(header, 0, header.Length);
+
+            if (!IsValidImageHeader(header, extension))
+            {
+                throw new ArgumentException("Security validation failed: File binary header does not match valid image format.");
+            }
         }
 
         // Ensure wwwroot/uploads directory exists
@@ -44,7 +56,7 @@ public class FileStorageService : IFileStorageService
             Directory.CreateDirectory(uploadsFolder);
         }
 
-        // Generate unique safe filename to prevent path traversal
+        // Generate unique server-side GUID filename to prevent path traversal
         var uniqueFileName = $"{Guid.NewGuid()}{extension}";
         var fullPath = Path.Combine(uploadsFolder, uniqueFileName);
 
@@ -63,8 +75,7 @@ public class FileStorageService : IFileStorageService
             throw new ArgumentException("Base64 string is empty.");
         }
 
-        // Handle Data URL prefix e.g. "data:image/png;base64,..."
-        var extension = ".jpg"; // default
+        var extension = ".jpg";
         var rawBase64 = base64Data;
 
         if (base64Data.Contains(";base64,"))
@@ -93,6 +104,11 @@ public class FileStorageService : IFileStorageService
             throw new ArgumentException("Base64 image size exceeds maximum allowed limit of 5MB.");
         }
 
+        if (!IsValidImageHeader(imageBytes, extension))
+        {
+            throw new ArgumentException("Security validation failed: Base64 content does not match valid image format.");
+        }
+
         var uploadsFolder = Path.Combine(_environment.WebRootPath ?? Path.Combine(Directory.GetCurrentDirectory(), "wwwroot"), "uploads");
         if (!Directory.Exists(uploadsFolder))
         {
@@ -111,6 +127,7 @@ public class FileStorageService : IFileStorageService
     {
         if (string.IsNullOrWhiteSpace(relativePath)) return false;
 
+        // Strip leading slash or path characters to prevent directory traversal
         var fileName = Path.GetFileName(relativePath);
         var uploadsFolder = Path.Combine(_environment.WebRootPath ?? Path.Combine(Directory.GetCurrentDirectory(), "wwwroot"), "uploads");
         var fullPath = Path.Combine(uploadsFolder, fileName);
@@ -120,6 +137,36 @@ public class FileStorageService : IFileStorageService
             File.Delete(fullPath);
             return true;
         }
+
+        return false;
+    }
+
+    private static bool IsValidImageHeader(byte[] header, string extension)
+    {
+        if (header.Length < 4) return false;
+
+        // JPEG: FF D8 FF
+        if ((extension == ".jpg" || extension == ".jpeg") && header[0] == 0xFF && header[1] == 0xD8 && header[2] == 0xFF)
+        {
+            return true;
+        }
+
+        // PNG: 89 50 4E 47 (137 80 78 71)
+        if (extension == ".png" && header[0] == 0x89 && header[1] == 0x50 && header[2] == 0x4E && header[3] == 0x47)
+        {
+            return true;
+        }
+
+        // WEBP: RIFF header starts with 52 49 46 46 (82 73 70 70)
+        if (extension == ".webp" && header[0] == 0x52 && header[1] == 0x49 && header[2] == 0x46 && header[3] == 0x46)
+        {
+            return true;
+        }
+
+        // Generic fallback check for common image binary headers
+        if (header[0] == 0xFF && header[1] == 0xD8 && header[2] == 0xFF) return true; // JPEG
+        if (header[0] == 0x89 && header[1] == 0x50 && header[2] == 0x4E && header[3] == 0x47) return true; // PNG
+        if (header[0] == 0x52 && header[1] == 0x49 && header[2] == 0x46 && header[3] == 0x46) return true; // WEBP
 
         return false;
     }

@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("FixMyArea.Api")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+4a2a9cefb9435f9e121a68bb99fecf6297fb26ea")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+c8bd64a08e4073164e57cfcfae4b3e3d102901b6")]
 [assembly: System.Reflection.AssemblyProductAttribute("FixMyArea.Api")]
 [assembly: System.Reflection.AssemblyTitleAttribute("FixMyArea.Api")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

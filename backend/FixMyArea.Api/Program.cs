@@ -63,6 +63,7 @@ builder.Services.AddScoped<IDepartmentService, DepartmentService>();
 builder.Services.AddScoped<IUserService, UserService>();
 builder.Services.AddScoped<IFileStorageService, FileStorageService>();
 builder.Services.AddScoped<IIssueService, IssueService>();
+builder.Services.AddScoped<IDepartmentWorkflowService, DepartmentWorkflowService>();
 
 // Add Controllers & Native .NET 10 OpenAPI
 builder.Services.AddControllers();
@@ -120,7 +121,7 @@ app.MapGet("/api/test", () =>
         message = "FixMyArea Backend Web API is Running!",
         status = "Success",
         project = "FixMyArea",
-        phase = "Phase 5 - Issue Management APIs & Image Uploads",
+        phase = "Phase 6 - Department Officer Workflow",
         timestamp = DateTime.UtcNow
     });
 });

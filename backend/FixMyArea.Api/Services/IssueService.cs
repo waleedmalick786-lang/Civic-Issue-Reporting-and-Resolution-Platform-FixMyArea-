@@ -12,6 +12,7 @@ public class IssueService : IIssueService
 {
     private readonly ApplicationDbContext _context;
     private readonly IFileStorageService _fileStorageService;
+    private static readonly SemaphoreSlim _trackingNumberLock = new SemaphoreSlim(1, 1);
 
     public IssueService(ApplicationDbContext context, IFileStorageService fileStorageService)
     {
@@ -110,7 +111,7 @@ public class IssueService : IIssueService
             throw new InvalidOperationException("Selected category does not exist or is inactive.");
         }
 
-        // Generate sequential unique tracking number: FMA-2026-0001
+        // Thread-safe unique tracking number generation: FMA-YYYY-XXXX
         var trackingNumber = await GenerateTrackingNumberAsync();
 
         var issue = new Issue
@@ -204,9 +205,34 @@ public class IssueService : IIssueService
 
     private async Task<string> GenerateTrackingNumberAsync()
     {
-        var year = DateTime.UtcNow.Year;
-        var count = await _context.Issues.CountAsync() + 1;
-        return $"FMA-{year}-{count:D4}";
+        await _trackingNumberLock.WaitAsync();
+        try
+        {
+            var year = DateTime.UtcNow.Year;
+            var prefix = $"FMA-{year}-";
+
+            var maxTracking = await _context.Issues
+                .Where(i => i.TrackingNumber.StartsWith(prefix))
+                .Select(i => i.TrackingNumber)
+                .OrderByDescending(t => t)
+                .FirstOrDefaultAsync();
+
+            int nextSequence = 1;
+            if (!string.IsNullOrEmpty(maxTracking) && maxTracking.Length >= 13)
+            {
+                var numberPart = maxTracking.Substring(prefix.Length);
+                if (int.TryParse(numberPart, out var lastNum))
+                {
+                    nextSequence = lastNum + 1;
+                }
+            }
+
+            return $"{prefix}{nextSequence:D4}";
+        }
+        finally
+        {
+            _trackingNumberLock.Release();
+        }
     }
 
     private static IssueDto MapToDto(Issue issue, string? currentUserId = null)
