@@ -31,3 +31,10 @@ yarn-error.log*
 # IDEs
 .vscode/
 .idea/
+
+# .NET Build outputs
+**/bin/
+**/obj/
+**/wwwroot/uploads/*
+!**/wwwroot/uploads/.gitkeep
+e2e_results.json
