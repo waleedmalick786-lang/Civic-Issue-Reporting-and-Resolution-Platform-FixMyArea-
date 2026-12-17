@@ -85,6 +85,7 @@ builder.Services.AddScoped<ICommentService, CommentService>();
 builder.Services.AddScoped<IVoteService, VoteService>();
 builder.Services.AddScoped<IFeedbackService, FeedbackService>();
 builder.Services.AddScoped<INotificationService, NotificationService>();
+builder.Services.AddScoped<IDashboardService, DashboardService>();
 
 // Add Controllers, Native .NET 10 OpenAPI & SignalR
 builder.Services.AddControllers();
@@ -146,7 +147,7 @@ app.MapGet("/api/test", () =>
         message = "FixMyArea Backend Web API is Running!",
         status = "Success",
         project = "FixMyArea",
-        phase = "Phase 9 - Notifications & SignalR Real-time Updates",
+        phase = "Phase 10 - Dashboards & Reporting APIs",
         timestamp = DateTime.UtcNow
     });
 });
