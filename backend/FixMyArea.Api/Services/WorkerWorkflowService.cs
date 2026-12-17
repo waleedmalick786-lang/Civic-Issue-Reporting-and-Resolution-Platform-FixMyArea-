@@ -66,7 +66,7 @@ public class WorkerWorkflowService : IWorkerWorkflowService
             Status = dto.Status,
             ActorId = workerUserId,
             ActorName = worker.FullName,
-            ActorRole = "FieldWorker",
+            ActorRole = isSuperAdmin ? "SuperAdmin" : "FieldWorker",
             Timestamp = DateTime.UtcNow
         });
 
@@ -116,8 +116,8 @@ public class WorkerWorkflowService : IWorkerWorkflowService
 
         if (string.IsNullOrEmpty(beforePath) && string.IsNullOrEmpty(afterPath))
         {
-            // Fallback to first complaint photo if none provided
-            beforePath = issue.Images.FirstOrDefault()?.ImagePath;
+            // Security Mandate 3: Issue MUST NOT become Resolved unless evidence has been successfully saved
+            throw new ArgumentException("At least one valid resolution evidence photo (before or after repair) is required to resolve a task.");
         }
 
         var existingEvidence = await _context.IssueEvidences.FirstOrDefaultAsync(e => e.IssueId == issue.Id);
@@ -128,8 +128,8 @@ public class WorkerWorkflowService : IWorkerWorkflowService
             {
                 Id = Guid.NewGuid(),
                 IssueId = issue.Id,
-                BeforeImagePath = beforePath,
-                AfterImagePath = afterPath,
+                BeforeImagePath = beforePath ?? issue.Images.FirstOrDefault()?.ImagePath,
+                AfterImagePath = afterPath ?? beforePath,
                 Notes = dto.Notes,
                 UploadedByWorkerId = workerUserId,
                 UploadedAt = DateTime.UtcNow
@@ -139,7 +139,7 @@ public class WorkerWorkflowService : IWorkerWorkflowService
         }
         else
         {
-            existingEvidence.BeforeImagePath = beforePath ?? existingEvidence.BeforeImagePath;
+            existingEvidence.BeforeImagePath = beforePath ?? existingEvidence.BeforeImagePath ?? issue.Images.FirstOrDefault()?.ImagePath;
             existingEvidence.AfterImagePath = afterPath ?? existingEvidence.AfterImagePath;
             existingEvidence.Notes = dto.Notes;
             existingEvidence.UploadedByWorkerId = workerUserId;
@@ -161,7 +161,7 @@ public class WorkerWorkflowService : IWorkerWorkflowService
             Status = IssueStatus.Resolved,
             ActorId = workerUserId,
             ActorName = worker.FullName,
-            ActorRole = "FieldWorker",
+            ActorRole = isSuperAdmin ? "SuperAdmin" : "FieldWorker",
             Timestamp = DateTime.UtcNow
         });
 

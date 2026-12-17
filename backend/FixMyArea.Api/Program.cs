@@ -65,6 +65,9 @@ builder.Services.AddScoped<IFileStorageService, FileStorageService>();
 builder.Services.AddScoped<IIssueService, IssueService>();
 builder.Services.AddScoped<IDepartmentWorkflowService, DepartmentWorkflowService>();
 builder.Services.AddScoped<IWorkerWorkflowService, WorkerWorkflowService>();
+builder.Services.AddScoped<ICommentService, CommentService>();
+builder.Services.AddScoped<IVoteService, VoteService>();
+builder.Services.AddScoped<IFeedbackService, FeedbackService>();
 
 // Add Controllers & Native .NET 10 OpenAPI
 builder.Services.AddControllers();
@@ -122,7 +125,7 @@ app.MapGet("/api/test", () =>
         message = "FixMyArea Backend Web API is Running!",
         status = "Success",
         project = "FixMyArea",
-        phase = "Phase 7 - Field Worker Workflow",
+        phase = "Phase 8 - Citizen Interaction APIs",
         timestamp = DateTime.UtcNow
     });
 });
