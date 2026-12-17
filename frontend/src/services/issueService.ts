@@ -2,6 +2,8 @@ import { apiClient, IS_DEMO_MODE, API_BASE_URL } from './api';
 import { Issue, IssueStatus, IssuePriority, IssueEvidence } from '@/types';
 import { MOCK_ISSUES } from '@/mock-data';
 
+export type IssueDto = Issue;
+
 export interface CreateIssueInput {
   title: string;
   description: string;

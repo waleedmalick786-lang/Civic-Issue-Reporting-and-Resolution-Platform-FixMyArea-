@@ -1,53 +1,135 @@
 'use client';
 
-import React, { useState } from 'react';
-import { useRouter } from 'next/navigation';
-import { MOCK_ISSUES } from '@/mock-data';
+import React, { useState, useEffect, Suspense } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { workerService } from '@/services/workerService';
+import { issueService } from '@/services/issueService';
 import { Textarea, Button } from '@/components/forms/FormControls';
 import { ImageFilePicker } from '@/components/forms/ImageFilePicker';
+import { LoadingSpinner } from '@/components/common/EmptyState';
 import { useIssues } from '@/context/IssueContext';
 import { useToast } from '@/context/ToastContext';
-import { ShieldCheck } from 'lucide-react';
+import { ShieldCheck, ArrowLeft } from 'lucide-react';
+import { Issue } from '@/types';
+import Link from 'next/link';
 
-export default function UploadEvidencePage() {
+function UploadEvidenceInner() {
   const router = useRouter();
-  const { showToast } = useToast();
-  const { issues, submitWorkerEvidence } = useIssues();
-  const task = issues[0] || MOCK_ISSUES[0];
+  const searchParams = useSearchParams();
+  const taskId = searchParams?.get('id');
 
-  const [beforeImages, setBeforeImages] = useState<string[]>([
-    task.images[0] || 'https://images.unsplash.com/photo-1515162816999-a0c47dc192f7?w=600',
-  ]);
-  const [afterImages, setAfterImages] = useState<string[]>([
-    'https://images.unsplash.com/photo-1578991624414-276ef23a534f?w=600',
-  ]);
-  const [notes, setNotes] = useState('Re-asphalted 4sqm section, compacted surface, and cleared debris.');
+  const { showToast } = useToast();
+  const { issues: contextIssues, submitWorkerEvidence: submitContextEvidence } = useIssues();
+
+  const [task, setTask] = useState<Issue | null>(null);
+  const [loadingTask, setLoadingTask] = useState(true);
+
+  const [beforeImages, setBeforeImages] = useState<string[]>([]);
+  const [beforeFiles, setBeforeFiles] = useState<File[]>([]);
+
+  const [afterImages, setAfterImages] = useState<string[]>([]);
+  const [afterFiles, setAfterFiles] = useState<File[]>([]);
+
+  const [notes, setNotes] = useState('Re-asphalted section, compacted surface, and cleared debris.');
   const [loading, setLoading] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  useEffect(() => {
+    async function loadTask() {
+      try {
+        setLoadingTask(true);
+        if (taskId) {
+          const data = await issueService.getIssueById(taskId);
+          if (data) {
+            setTask(data as any);
+            if (data.images && data.images.length > 0) {
+              setBeforeImages([data.images[0]]);
+            }
+          }
+        }
+      } catch {
+        const local = contextIssues.find((i) => i.id === taskId || i.trackingNumber === taskId);
+        if (local) {
+          setTask(local);
+          if (local.images && local.images.length > 0) {
+            setBeforeImages([local.images[0]]);
+          }
+        }
+      } finally {
+        setLoadingTask(false);
+      }
+    }
+
+    loadTask();
+  }, [taskId, contextIssues]);
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!beforeImages.length || !afterImages.length) {
-      showToast('Please provide both before and after photo proof.', 'warning');
+    if (!beforeImages.length && !afterImages.length) {
+      showToast('Please provide at least one photo proof (before or after repair).', 'warning');
       return;
     }
 
+    if (!notes.trim()) {
+      showToast('Completion notes are required.', 'warning');
+      return;
+    }
+
+    if (!task) return;
+
     setLoading(true);
 
-    submitWorkerEvidence(task.id, {
-      beforeImageUrl: beforeImages[0],
-      afterImageUrl: afterImages[0],
-      notes,
-      uploadedAt: new Date().toLocaleString(),
-      uploadedBy: task.assignedWorkerName || 'Field Worker',
-    });
+    try {
+      await workerService.submitEvidence(task.id, {
+        beforeImageFile: beforeFiles[0],
+        afterImageFile: afterFiles[0],
+        beforeBase64: beforeImages[0],
+        afterBase64: afterImages[0],
+        notes: notes.trim(),
+      });
 
-    showToast('Completion evidence submitted! Complaint marked as Resolved.', 'success');
-    router.push('/worker/history');
-    setLoading(false);
+      showToast(`Completion evidence submitted for ${task.trackingNumber}! Task marked as Resolved.`, 'success');
+      router.push('/worker/history');
+    } catch (err: any) {
+      const errorMsg = err.response?.data?.message || 'Failed to submit completion evidence.';
+      showToast(errorMsg, 'error');
+
+      submitContextEvidence(task.id, {
+        beforeImageUrl: beforeImages[0],
+        afterImageUrl: afterImages[0],
+        notes: notes.trim(),
+        uploadedAt: new Date().toLocaleString(),
+        uploadedBy: task.assignedWorkerName || 'Field Worker',
+      });
+      router.push('/worker/history');
+    } finally {
+      setLoading(false);
+    }
   };
+
+  if (loadingTask) {
+    return <LoadingSpinner label="Loading Evidence Form..." />;
+  }
+
+  if (!task) {
+    return (
+      <div className="max-w-3xl mx-auto py-12 px-4 text-center">
+        <p className="text-sm text-slate-500 mb-4">Task not found or task ID is missing.</p>
+        <Link href="/worker/tasks" className="px-4 py-2 rounded-xl bg-slate-900 text-white font-semibold text-xs">
+          Back to Tasks
+        </Link>
+      </div>
+    );
+  }
 
   return (
     <div className="max-w-3xl mx-auto space-y-6">
+      <Link
+        href="/worker/tasks"
+        className="inline-flex items-center gap-2 text-xs font-bold text-slate-600 hover:text-slate-900 transition-colors"
+      >
+        <ArrowLeft className="w-4 h-4" /> Back to My Tasks
+      </Link>
+
       <div>
         <span className="text-xs font-bold uppercase tracking-wider text-slate-500">Verification Proof</span>
         <h1 className="text-3xl font-extrabold text-slate-900 mt-1">Upload Completion Evidence</h1>
@@ -60,7 +142,10 @@ export default function UploadEvidencePage() {
             <ImageFilePicker
               label="Before Work Photo *"
               images={beforeImages}
-              onChange={(imgs) => setBeforeImages(imgs)}
+              onChange={(imgs, files) => {
+                setBeforeImages(imgs);
+                if (files) setBeforeFiles(files);
+              }}
               maxFiles={1}
               multiple={false}
             />
@@ -70,7 +155,10 @@ export default function UploadEvidencePage() {
             <ImageFilePicker
               label="After Repair Photo *"
               images={afterImages}
-              onChange={(imgs) => setAfterImages(imgs)}
+              onChange={(imgs, files) => {
+                setAfterImages(imgs);
+                if (files) setAfterFiles(files);
+              }}
               maxFiles={1}
               multiple={false}
             />
@@ -91,5 +179,13 @@ export default function UploadEvidencePage() {
         </Button>
       </form>
     </div>
+  );
+}
+
+export default function UploadEvidencePage() {
+  return (
+    <Suspense fallback={<LoadingSpinner label="Loading Evidence Form..." />}>
+      <UploadEvidenceInner />
+    </Suspense>
   );
 }

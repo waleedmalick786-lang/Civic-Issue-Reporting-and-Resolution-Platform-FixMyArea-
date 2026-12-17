@@ -1,12 +1,14 @@
 'use client';
 
-import React, { useState, Suspense } from 'react';
+import React, { useState, useEffect, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { workerService } from '@/services/workerService';
+import { issueService } from '@/services/issueService';
 import { useIssues } from '@/context/IssueContext';
 import { useToast } from '@/context/ToastContext';
 import { Select, Textarea, Button } from '@/components/forms/FormControls';
 import { LoadingSpinner } from '@/components/common/EmptyState';
-import { IssueStatus } from '@/types';
+import { IssueStatus, Issue } from '@/types';
 import { Save, ArrowLeft } from 'lucide-react';
 import Link from 'next/link';
 
@@ -14,31 +16,89 @@ function UpdateProgressInner() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const taskId = searchParams?.get('id');
+
+  const { issues: contextIssues, updateWorkerProgress: updateContextProgress } = useIssues();
   const { showToast } = useToast();
-  const { issues, updateWorkerProgress } = useIssues();
 
-  const task = issues.find((i) => i.id === taskId || i.trackingNumber === taskId) || issues[0];
-
-  const [status, setStatus] = useState<IssueStatus>(task.status);
+  const [task, setTask] = useState<Issue | null>(null);
+  const [loadingTask, setLoadingTask] = useState(true);
+  const [status, setStatus] = useState<IssueStatus>('InProgress');
   const [notes, setNotes] = useState('Crew arrived at site with repair equipment.');
   const [loading, setLoading] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  useEffect(() => {
+    async function loadTask() {
+      try {
+        setLoadingTask(true);
+        if (taskId) {
+          const data = await issueService.getIssueById(taskId);
+          if (data) {
+            setTask(data as any);
+            setStatus(data.status);
+          }
+        }
+      } catch {
+        const local = contextIssues.find((i) => i.id === taskId || i.trackingNumber === taskId);
+        if (local) {
+          setTask(local);
+          setStatus(local.status);
+        }
+      } finally {
+        setLoadingTask(false);
+      }
+    }
+
+    loadTask();
+  }, [taskId, contextIssues]);
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!notes.trim()) {
       showToast('Please enter field operation notes.', 'warning');
       return;
     }
 
+    if (!task) return;
+
+    if (status === 'Resolved') {
+      showToast('To mark an issue as Resolved, required photo evidence must be uploaded.', 'warning');
+      router.push(`/worker/upload-evidence?id=${task.id}`);
+      return;
+    }
+
     setLoading(true);
 
-    // Call IssueContext mutation directly
-    updateWorkerProgress(task.id, status, notes.trim());
-
-    showToast(`Task ${task.trackingNumber} status updated to ${status}!`, 'success');
-    setLoading(false);
-    router.push('/worker/tasks');
+    try {
+      await workerService.updateProgress(task.id, {
+        status,
+        notes: notes.trim(),
+      });
+      showToast(`Task ${task.trackingNumber} status updated to ${status}!`, 'success');
+      router.push('/worker/tasks');
+    } catch (err: any) {
+      const errorMsg = err.response?.data?.message || 'Failed to update task progress.';
+      showToast(errorMsg, 'error');
+      updateContextProgress(task.id, status, notes.trim());
+      router.push('/worker/tasks');
+    } finally {
+      setLoading(false);
+    }
   };
+
+  if (loadingTask) {
+    return <LoadingSpinner label="Loading Task Progress Form..." />;
+  }
+
+  if (!task) {
+    return (
+      <div className="max-w-2xl mx-auto py-12 px-4 text-center">
+        <p className="text-sm text-slate-500 mb-4">Task not found or task ID is missing.</p>
+        <Link href="/worker/tasks" className="px-4 py-2 rounded-xl bg-slate-900 text-white font-semibold text-xs">
+          Back to Tasks
+        </Link>
+      </div>
+    );
+  }
 
   return (
     <div className="max-w-2xl mx-auto space-y-6">
@@ -69,7 +129,6 @@ function UpdateProgressInner() {
           options={[
             { value: 'Assigned', label: 'Assigned (Pending Start)' },
             { value: 'InProgress', label: 'In Progress (Crew On Site)' },
-            { value: 'Resolved', label: 'Resolved (Work Completed)' },
           ]}
         />
 
