@@ -59,6 +59,8 @@ builder.Services.AddAuthentication(options =>
 
 // Register Application Services
 builder.Services.AddScoped<IAuthService, AuthService>();
+builder.Services.AddScoped<IDepartmentService, DepartmentService>();
+builder.Services.AddScoped<IUserService, UserService>();
 
 // Add Controllers & Native .NET 10 OpenAPI
 builder.Services.AddControllers();
@@ -84,7 +86,7 @@ using (var scope = app.Services.CreateScope())
     var services = scope.ServiceProvider;
     try
     {
-        await DbSeeder.SeedRolesAndAdminAsync(services);
+        await DbSeeder.SeedRolesAndAdminAsync(services, app.Configuration);
     }
     catch (Exception ex)
     {
@@ -116,7 +118,7 @@ app.MapGet("/api/test", () =>
         message = "FixMyArea Backend Web API is Running!",
         status = "Success",
         project = "FixMyArea",
-        phase = "Phase 3 - Authentication & JWT Services",
+        phase = "Phase 4 - User & Department Management",
         timestamp = DateTime.UtcNow
     });
 });

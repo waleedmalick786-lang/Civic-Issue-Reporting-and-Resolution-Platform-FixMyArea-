@@ -5,7 +5,7 @@ namespace FixMyArea.Api.Data;
 
 public static class DbSeeder
 {
-    public static async Task SeedRolesAndAdminAsync(IServiceProvider serviceProvider)
+    public static async Task SeedRolesAndAdminAsync(IServiceProvider serviceProvider, IConfiguration configuration)
     {
         var roleManager = serviceProvider.GetRequiredService<RoleManager<IdentityRole>>();
         var userManager = serviceProvider.GetRequiredService<UserManager<ApplicationUser>>();
@@ -20,8 +20,10 @@ public static class DbSeeder
             }
         }
 
-        // Seed Default SuperAdmin Account if none exists
-        var adminEmail = "admin@fixmyarea.com";
+        // Read SuperAdmin configuration securely from Environment / Configuration
+        var adminEmail = configuration["SuperAdminSeed:Email"] ?? "admin@fixmyarea.com";
+        var adminPassword = configuration["SuperAdminSeed:Password"] ?? "SuperAdmin_SecureKey_2026!#";
+
         var existingAdmin = await userManager.FindByEmailAsync(adminEmail);
 
         if (existingAdmin == null)
@@ -36,10 +38,26 @@ public static class DbSeeder
                 CreatedAt = DateTime.UtcNow
             };
 
-            var createAdminResult = await userManager.CreateAsync(adminUser, "Admin@123456");
-            if (createAdminResult.Succeeded)
+            var createResult = await userManager.CreateAsync(adminUser, adminPassword);
+            if (createResult.Succeeded)
             {
                 await userManager.AddToRoleAsync(adminUser, "SuperAdmin");
+            }
+        }
+        else
+        {
+            // Ensure existing user is in SuperAdmin role
+            if (!await userManager.IsInRoleAsync(existingAdmin, "SuperAdmin"))
+            {
+                await userManager.AddToRoleAsync(existingAdmin, "SuperAdmin");
+            }
+
+            // Update password if current check fails
+            var passwordValid = await userManager.CheckPasswordAsync(existingAdmin, adminPassword);
+            if (!passwordValid)
+            {
+                var resetToken = await userManager.GeneratePasswordResetTokenAsync(existingAdmin);
+                await userManager.ResetPasswordAsync(existingAdmin, resetToken, adminPassword);
             }
         }
     }
