@@ -111,25 +111,7 @@ public class IssueService : IIssueService
             throw new InvalidOperationException("Selected category does not exist or is inactive.");
         }
 
-        // Thread-safe unique tracking number generation: FMA-YYYY-XXXX
-        var trackingNumber = await GenerateTrackingNumberAsync();
-
-        var issue = new Issue
-        {
-            TrackingNumber = trackingNumber,
-            Title = dto.Title,
-            Description = dto.Description,
-            CategoryId = dto.CategoryId,
-            Status = IssueStatus.Pending,
-            Priority = IssuePriority.Medium,
-            Latitude = dto.Latitude,
-            Longitude = dto.Longitude,
-            Address = dto.Address,
-            Landmark = dto.Landmark,
-            CitizenId = citizenId,
-            CreatedAt = DateTime.UtcNow,
-            UpdatedAt = DateTime.UtcNow
-        };
+        var uploadedImages = new List<IssueImage>();
 
         // Handle uploaded image files
         if (dto.ImageFiles != null && dto.ImageFiles.Count > 0)
@@ -137,7 +119,7 @@ public class IssueService : IIssueService
             foreach (var file in dto.ImageFiles)
             {
                 var relativePath = await _fileStorageService.SaveImageAsync(file);
-                issue.Images.Add(new IssueImage { ImagePath = relativePath });
+                uploadedImages.Add(new IssueImage { ImagePath = relativePath });
             }
         }
 
@@ -149,27 +131,60 @@ public class IssueService : IIssueService
                 if (!string.IsNullOrWhiteSpace(base64))
                 {
                     var relativePath = await _fileStorageService.SaveBase64ImageAsync(base64);
-                    issue.Images.Add(new IssueImage { ImagePath = relativePath });
+                    uploadedImages.Add(new IssueImage { ImagePath = relativePath });
                 }
             }
         }
 
-        // Initial Timeline Event
-        issue.StatusHistory.Add(new IssueStatusHistory
+        // Retry loop for multi-instance DB unique constraint concurrency safety
+        int maxRetries = 3;
+        for (int attempt = 1; attempt <= maxRetries; attempt++)
         {
-            Title = "Issue Reported",
-            Description = "Submitted by citizen with location coordinates.",
-            Status = IssueStatus.Pending,
-            ActorId = citizenId,
-            ActorName = citizen.FullName,
-            ActorRole = "Citizen",
-            Timestamp = DateTime.UtcNow
-        });
+            var trackingNumber = await GenerateTrackingNumberAsync();
 
-        _context.Issues.Add(issue);
-        await _context.SaveChangesAsync();
+            var issue = new Issue
+            {
+                TrackingNumber = trackingNumber,
+                Title = dto.Title,
+                Description = dto.Description,
+                CategoryId = dto.CategoryId,
+                Status = IssueStatus.Pending,
+                Priority = IssuePriority.Medium,
+                Latitude = dto.Latitude,
+                Longitude = dto.Longitude,
+                Address = dto.Address,
+                Landmark = dto.Landmark,
+                CitizenId = citizenId,
+                CreatedAt = DateTime.UtcNow,
+                UpdatedAt = DateTime.UtcNow,
+                Images = uploadedImages
+            };
 
-        return MapToDto(issue, citizenId);
+            issue.StatusHistory.Add(new IssueStatusHistory
+            {
+                Title = "Issue Reported",
+                Description = "Submitted by citizen with location coordinates.",
+                Status = IssueStatus.Pending,
+                ActorId = citizenId,
+                ActorName = citizen.FullName,
+                ActorRole = "Citizen",
+                Timestamp = DateTime.UtcNow
+            });
+
+            try
+            {
+                _context.Issues.Add(issue);
+                await _context.SaveChangesAsync();
+                return MapToDto(issue, citizenId);
+            }
+            catch (DbUpdateException) when (attempt < maxRetries)
+            {
+                // Unique constraint violation on TrackingNumber due to concurrent insert; retry next sequence
+                _context.Entry(issue).State = EntityState.Detached;
+            }
+        }
+
+        throw new InvalidOperationException("Failed to generate a unique tracking number after multiple concurrent attempts.");
     }
 
     public async Task<IssueDto> UpdateIssueAsync(Guid id, string userId, bool isSuperAdmin, UpdateIssueDto dto)

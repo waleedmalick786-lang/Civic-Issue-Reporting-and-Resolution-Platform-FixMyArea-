@@ -37,26 +37,24 @@ public class FileStorageService : IFileStorageService
             throw new ArgumentException($"Invalid file content type '{file.ContentType}'. Allowed formats: PNG, JPG, JPEG, WEBP.");
         }
 
-        // Security Check: Verify magic header bytes to reject executable binary signatures
+        // Security Check: Read 12 header bytes to verify RIFF/WEBP, PNG, and JPEG binary magic signatures
         using (var headerStream = file.OpenReadStream())
         {
-            byte[] header = new byte[8];
+            byte[] header = new byte[12];
             int bytesRead = await headerStream.ReadAsync(header, 0, header.Length);
 
-            if (!IsValidImageHeader(header, extension))
+            if (bytesRead < 4 || !IsValidImageHeader(header, bytesRead, extension))
             {
                 throw new ArgumentException("Security validation failed: File binary header does not match valid image format.");
             }
         }
 
-        // Ensure wwwroot/uploads directory exists
         var uploadsFolder = Path.Combine(_environment.WebRootPath ?? Path.Combine(Directory.GetCurrentDirectory(), "wwwroot"), "uploads");
         if (!Directory.Exists(uploadsFolder))
         {
             Directory.CreateDirectory(uploadsFolder);
         }
 
-        // Generate unique server-side GUID filename to prevent path traversal
         var uniqueFileName = $"{Guid.NewGuid()}{extension}";
         var fullPath = Path.Combine(uploadsFolder, uniqueFileName);
 
@@ -104,9 +102,9 @@ public class FileStorageService : IFileStorageService
             throw new ArgumentException("Base64 image size exceeds maximum allowed limit of 5MB.");
         }
 
-        if (!IsValidImageHeader(imageBytes, extension))
+        if (!IsValidImageHeader(imageBytes, imageBytes.Length, extension))
         {
-            throw new ArgumentException("Security validation failed: Base64 content does not match valid image format.");
+            throw new ArgumentException("Security validation failed: Base64 binary content does not match valid image format.");
         }
 
         var uploadsFolder = Path.Combine(_environment.WebRootPath ?? Path.Combine(Directory.GetCurrentDirectory(), "wwwroot"), "uploads");
@@ -127,7 +125,6 @@ public class FileStorageService : IFileStorageService
     {
         if (string.IsNullOrWhiteSpace(relativePath)) return false;
 
-        // Strip leading slash or path characters to prevent directory traversal
         var fileName = Path.GetFileName(relativePath);
         var uploadsFolder = Path.Combine(_environment.WebRootPath ?? Path.Combine(Directory.GetCurrentDirectory(), "wwwroot"), "uploads");
         var fullPath = Path.Combine(uploadsFolder, fileName);
@@ -141,33 +138,25 @@ public class FileStorageService : IFileStorageService
         return false;
     }
 
-    private static bool IsValidImageHeader(byte[] header, string extension)
+    private static bool IsValidImageHeader(byte[] header, int length, string extension)
     {
-        if (header.Length < 4) return false;
+        if (length < 4) return false;
 
-        // JPEG: FF D8 FF
-        if ((extension == ".jpg" || extension == ".jpeg") && header[0] == 0xFF && header[1] == 0xD8 && header[2] == 0xFF)
-        {
-            return true;
-        }
+        // JPEG Magic Bytes: FF D8 FF
+        bool isJpeg = header[0] == 0xFF && header[1] == 0xD8 && header[2] == 0xFF;
 
-        // PNG: 89 50 4E 47 (137 80 78 71)
-        if (extension == ".png" && header[0] == 0x89 && header[1] == 0x50 && header[2] == 0x4E && header[3] == 0x47)
-        {
-            return true;
-        }
+        // PNG Magic Bytes: 89 50 4E 47 (137 80 78 71)
+        bool isPng = header[0] == 0x89 && header[1] == 0x50 && header[2] == 0x4E && header[3] == 0x47;
 
-        // WEBP: RIFF header starts with 52 49 46 46 (82 73 70 70)
-        if (extension == ".webp" && header[0] == 0x52 && header[1] == 0x49 && header[2] == 0x46 && header[3] == 0x46)
-        {
-            return true;
-        }
+        // WEBP Magic Bytes: RIFF at bytes 0-3 (52 49 46 46) AND WEBP at bytes 8-11 (57 45 42 50)
+        bool isWebp = length >= 12 &&
+                     header[0] == 0x52 && header[1] == 0x49 && header[2] == 0x46 && header[3] == 0x46 &&
+                     header[8] == 0x57 && header[9] == 0x45 && header[10] == 0x42 && header[11] == 0x50;
 
-        // Generic fallback check for common image binary headers
-        if (header[0] == 0xFF && header[1] == 0xD8 && header[2] == 0xFF) return true; // JPEG
-        if (header[0] == 0x89 && header[1] == 0x50 && header[2] == 0x4E && header[3] == 0x47) return true; // PNG
-        if (header[0] == 0x52 && header[1] == 0x49 && header[2] == 0x46 && header[3] == 0x46) return true; // WEBP
+        if (extension == ".jpg" || extension == ".jpeg") return isJpeg;
+        if (extension == ".png") return isPng;
+        if (extension == ".webp") return isWebp;
 
-        return false;
+        return isJpeg || isPng || isWebp;
     }
 }
