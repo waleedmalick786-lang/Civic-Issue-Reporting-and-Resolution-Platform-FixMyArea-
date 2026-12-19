@@ -3,7 +3,6 @@ import Link from 'next/link';
 import { Issue } from '@/types';
 import { StatusBadge, PriorityBadge } from '../common/StatusBadge';
 import { MapPin, ThumbsUp, ArrowRight, MessageCircle } from 'lucide-react';
-import { useIssues } from '@/context/IssueContext';
 import { useToast } from '@/context/ToastContext';
 import { voteService } from '@/services/voteService';
 import { formatImageUrl } from '@/services/issueService';
@@ -16,7 +15,6 @@ interface IssueCardProps {
 
 export const IssueCard: React.FC<IssueCardProps> = ({ issue, detailHref, onUpvoteToggle }) => {
   const { showToast } = useToast();
-  const { toggleUpvote } = useIssues();
   const href = detailHref || `/issues/${issue.id}`;
 
   const [upvotes, setUpvotes] = useState(issue.upvotesCount);

@@ -17,11 +17,12 @@ export interface User {
 }
 
 export interface IssueCategory {
-  id: string;
+  id: string | number;
   name: string;
   description: string;
   iconName: string;
   color: string;
+  isActive?: boolean;
   activeIssuesCount?: number;
 }
 

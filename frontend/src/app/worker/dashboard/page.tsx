@@ -1,48 +1,67 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useCallback } from 'react';
 import Link from 'next/link';
 import { useAuth } from '@/context/AuthContext';
 import { dashboardService, WorkerDashboardData } from '@/services/dashboardService';
-import { useIssues } from '@/context/IssueContext';
+import { workerService } from '@/services/workerService';
 import { StatCard } from '@/components/common/StatCard';
 import { LeafletMap } from '@/components/maps/LeafletMap';
 import { StatusBadge, PriorityBadge } from '@/components/common/StatusBadge';
 import { LoadingSpinner, EmptyState } from '@/components/common/EmptyState';
+import { Issue } from '@/types';
 import { HardHat, ClipboardList, CheckCircle2, MapPin, ArrowRight, Camera } from 'lucide-react';
 
 export default function WorkerDashboardPage() {
   const { currentUser } = useAuth();
-  const { issues } = useIssues();
 
   const [dashboardData, setDashboardData] = useState<WorkerDashboardData | null>(null);
+  const [mapTasks, setMapTasks] = useState<Issue[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const loadDashboard = useCallback(async () => {
+    try {
+      setLoading(true);
+      setError(null);
+      const [data, myTasks] = await Promise.all([
+        dashboardService.getWorkerDashboard(),
+        workerService.getMyTasks(),
+      ]);
+      setDashboardData(data);
+      setMapTasks((myTasks as any) || []);
+    } catch (err: any) {
+      setError(err?.response?.data?.message || 'Unable to load field worker dashboard.');
+      setDashboardData(null);
+      setMapTasks([]);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
-    async function loadDashboard() {
-      try {
-        setLoading(true);
-        const data = await dashboardService.getWorkerDashboard();
-        setDashboardData(data);
-      } catch {
-        const assignedTasks = issues;
-        setDashboardData({
-          totalAssignedTasks: assignedTasks.length,
-          pendingTasks: assignedTasks.filter((t) => t.status === 'Assigned').length,
-          inProgressTasks: assignedTasks.filter((t) => t.status === 'InProgress').length,
-          completedTasks: assignedTasks.filter((t) => t.status === 'Resolved').length,
-          recentAssignedTasks: assignedTasks.slice(0, 3) as any,
-        });
-      } finally {
-        setLoading(false);
-      }
-    }
-
     loadDashboard();
-  }, [issues]);
+  }, [loadDashboard]);
 
   if (loading) {
     return <LoadingSpinner label="Loading Field Worker Dashboard Metrics..." />;
+  }
+
+  if (error || !dashboardData) {
+    return (
+      <div className="space-y-6">
+        <div className="p-5 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-sm flex items-center justify-between gap-4">
+          <span>{error || 'Unable to load dashboard data.'}</span>
+          <button
+            type="button"
+            onClick={loadDashboard}
+            className="px-3 py-1.5 rounded-lg bg-white border border-rose-300 text-xs font-bold text-rose-800 hover:bg-rose-100"
+          >
+            Retry
+          </button>
+        </div>
+      </div>
+    );
   }
 
   return (
@@ -132,7 +151,7 @@ export default function WorkerDashboardPage() {
 
         <div className="bg-white p-5 rounded-3xl border border-slate-200/80 shadow-xs space-y-4">
           <h3 className="font-bold text-slate-900 text-base">Route Map</h3>
-          <LeafletMap issues={issues} height="320px" />
+          <LeafletMap issues={mapTasks} height="320px" />
         </div>
       </div>
     </div>

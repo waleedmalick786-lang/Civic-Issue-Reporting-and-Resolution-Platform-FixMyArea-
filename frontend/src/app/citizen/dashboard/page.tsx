@@ -1,55 +1,66 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useCallback } from 'react';
 import Link from 'next/link';
 import { useAuth } from '@/context/AuthContext';
 import { dashboardService, CitizenDashboardData } from '@/services/dashboardService';
+import { issueService } from '@/services/issueService';
 import { StatCard } from '@/components/common/StatCard';
 import { IssueCard } from '@/components/issues/IssueCard';
 import { LeafletMap } from '@/components/maps/LeafletMap';
 import { LoadingSpinner, EmptyState } from '@/components/common/EmptyState';
+import { Issue } from '@/types';
 import { FileText, Clock, CheckCircle2, AlertCircle, PlusCircle, MapPin, ArrowRight } from 'lucide-react';
-import { useIssues } from '@/context/IssueContext';
 
 export default function CitizenDashboardPage() {
   const { currentUser } = useAuth();
-  const { issues } = useIssues();
 
   const [dashboardData, setDashboardData] = useState<CitizenDashboardData | null>(null);
+  const [mapIssues, setMapIssues] = useState<Issue[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    async function loadDashboard() {
-      try {
-        setLoading(true);
-        setError(null);
-        const data = await dashboardService.getCitizenDashboard();
-        setDashboardData(data);
-      } catch (err: any) {
-        // Fallback to local IssueContext if backend server is offline or unreachable
-        const userIssues = issues.filter(
-          (i) => i.citizenEmail === currentUser?.email || i.citizenId === currentUser?.id || true
-        );
-        setDashboardData({
-          totalReports: userIssues.length,
-          pendingReports: userIssues.filter((i) => i.status === 'Pending').length,
-          inProgressReports: userIssues.filter(
-            (i) => i.status === 'InProgress' || i.status === 'Assigned' || i.status === 'UnderReview'
-          ).length,
-          resolvedReports: userIssues.filter((i) => i.status === 'Resolved').length,
-          recentIssues: userIssues.slice(0, 4) as any,
-        });
-      } finally {
-        setLoading(false);
-      }
+  const loadDashboard = useCallback(async () => {
+    try {
+      setLoading(true);
+      setError(null);
+      const [data, publicIssues] = await Promise.all([
+        dashboardService.getCitizenDashboard(),
+        issueService.getIssues().catch(() => [] as Issue[]),
+      ]);
+      setDashboardData(data);
+      const activeNearby = publicIssues.filter((i) => i.status !== 'Resolved' && i.status !== 'Rejected');
+      setMapIssues(activeNearby.length > 0 ? activeNearby : ((data.recentIssues as any) || []));
+    } catch (err: any) {
+      setError(err?.response?.data?.message || 'Unable to load citizen dashboard metrics.');
+      setDashboardData(null);
+      setMapIssues([]);
+    } finally {
+      setLoading(false);
     }
+  }, []);
 
+  useEffect(() => {
     loadDashboard();
-  }, [currentUser, issues]);
+  }, [loadDashboard]);
 
   if (loading) {
     return <LoadingSpinner label="Loading Citizen Dashboard Metrics..." />;
+  }
+
+  if (error || !dashboardData) {
+    return (
+      <div className="p-5 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-sm flex items-center justify-between gap-4">
+        <span>{error || 'Unable to load citizen dashboard metrics.'}</span>
+        <button
+          type="button"
+          onClick={loadDashboard}
+          className="px-3 py-1.5 rounded-lg bg-white border border-rose-300 text-xs font-bold text-rose-800 hover:bg-rose-100"
+        >
+          Retry
+        </button>
+      </div>
+    );
   }
 
   return (
@@ -72,12 +83,6 @@ export default function CitizenDashboardPage() {
           Report New Issue
         </Link>
       </div>
-
-      {error && (
-        <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-sm font-medium">
-          {error}
-        </div>
-      )}
 
       {/* Dynamic Metrics Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
@@ -128,10 +133,10 @@ export default function CitizenDashboardPage() {
           </div>
 
           <div className="bg-white p-4 rounded-3xl border border-slate-200/80 shadow-xs space-y-3">
-            <LeafletMap issues={issues} height="280px" />
+            <LeafletMap issues={mapIssues} height="280px" />
             <div className="flex items-center justify-between text-xs text-slate-500 pt-1">
               <span className="flex items-center gap-1 font-semibold text-slate-700">
-                <MapPin className="w-3.5 h-3.5 text-slate-700" /> {issues.length} Active Nearby Reports
+                <MapPin className="w-3.5 h-3.5 text-slate-700" /> {mapIssues.length} Active Community Reports
               </span>
               <span>Updated live</span>
             </div>

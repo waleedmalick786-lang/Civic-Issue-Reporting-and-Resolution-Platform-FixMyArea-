@@ -1,55 +1,58 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback, Suspense } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { issueService } from '@/services/issueService';
-import { ISSUE_CATEGORIES } from '@/constants';
+import { categoryService } from '@/services/categoryService';
 import { IssueCard } from '@/components/issues/IssueCard';
 import { LeafletMap } from '@/components/maps/LeafletMap';
 import { LoadingSpinner, EmptyState } from '@/components/common/EmptyState';
 import { Search, Map, Grid } from 'lucide-react';
-import { Issue, IssueStatus } from '@/types';
-import { useIssues } from '@/context/IssueContext';
+import { Issue, IssueStatus, IssueCategory } from '@/types';
 
-export default function PublicIssuesPage() {
-  const { issues: contextIssues } = useIssues();
+function PublicIssuesInner() {
+  const searchParams = useSearchParams();
+  const initialCategory = searchParams?.get('category') || '';
+
   const [issuesList, setIssuesList] = useState<Issue[]>([]);
+  const [categories, setCategories] = useState<IssueCategory[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState('');
+  const [selectedCategory, setSelectedCategory] = useState(initialCategory);
   const [selectedStatus, setSelectedStatus] = useState<IssueStatus | ''>('');
   const [viewMode, setViewMode] = useState<'grid' | 'map'>('grid');
 
   useEffect(() => {
-    async function fetchIssues() {
-      try {
-        setLoading(true);
-        const data = await issueService.getIssues({
-          category: selectedCategory || undefined,
-          status: selectedStatus || undefined,
-          search: search || undefined,
-        });
-        setIssuesList(data);
-      } catch {
-        // Fallback to local IssueContext if API is unreachable
-        let filtered = [...contextIssues];
-        if (selectedCategory) {
-          filtered = filtered.filter((i) => i.category.toLowerCase().includes(selectedCategory.toLowerCase()));
-        }
-        if (selectedStatus) {
-          filtered = filtered.filter((i) => i.status === selectedStatus);
-        }
-        if (search) {
-          const q = search.toLowerCase();
-          filtered = filtered.filter((i) => i.title.toLowerCase().includes(q) || i.trackingNumber.toLowerCase().includes(q));
-        }
-        setIssuesList(filtered);
-      } finally {
-        setLoading(false);
-      }
-    }
+    categoryService
+      .getCategories()
+      .then(setCategories)
+      .catch(() => {
+        // Keep category filter optional if categories fail to load
+      });
+  }, []);
 
+  const fetchIssues = useCallback(async () => {
+    try {
+      setLoading(true);
+      setError(null);
+      const data = await issueService.getIssues({
+        category: selectedCategory || undefined,
+        status: selectedStatus || undefined,
+        search: search || undefined,
+      });
+      setIssuesList(data);
+    } catch (err: any) {
+      setError(err?.response?.data?.message || 'Unable to load public issues.');
+      setIssuesList([]);
+    } finally {
+      setLoading(false);
+    }
+  }, [selectedCategory, selectedStatus, search]);
+
+  useEffect(() => {
     fetchIssues();
-  }, [selectedCategory, selectedStatus, search, contextIssues]);
+  }, [fetchIssues]);
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8">
@@ -104,7 +107,7 @@ export default function PublicIssuesPage() {
             className="h-11 px-3.5 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 bg-white"
           >
             <option value="">All Categories</option>
-            {ISSUE_CATEGORIES.map((c) => (
+            {categories.map((c) => (
               <option key={c.id} value={c.name}>
                 {c.name}
               </option>
@@ -127,22 +130,43 @@ export default function PublicIssuesPage() {
         </div>
       </div>
 
+      {error && (
+        <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-sm flex items-center justify-between gap-4">
+          <span>{error}</span>
+          <button
+            type="button"
+            onClick={fetchIssues}
+            className="px-3 py-1.5 rounded-lg bg-white border border-rose-300 text-xs font-bold text-rose-800 hover:bg-rose-100"
+          >
+            Retry
+          </button>
+        </div>
+      )}
+
       {/* Content View */}
       {loading ? (
         <LoadingSpinner label="Loading Public Issues Registry..." />
-      ) : issuesList.length === 0 ? (
+      ) : !error && issuesList.length === 0 ? (
         <EmptyState title="No Issues Found" description="No reported issues match your current filter or search query." />
-      ) : viewMode === 'grid' ? (
+      ) : !error && viewMode === 'grid' ? (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {issuesList.map((issue) => (
             <IssueCard key={issue.id} issue={issue} />
           ))}
         </div>
-      ) : (
+      ) : !error ? (
         <div className="bg-white p-4 rounded-2xl border border-slate-200">
           <LeafletMap issues={issuesList} height="600px" />
         </div>
-      )}
+      ) : null}
     </div>
+  );
+}
+
+export default function PublicIssuesPage() {
+  return (
+    <Suspense fallback={<LoadingSpinner label="Loading Public Issues Registry..." />}>
+      <PublicIssuesInner />
+    </Suspense>
   );
 }

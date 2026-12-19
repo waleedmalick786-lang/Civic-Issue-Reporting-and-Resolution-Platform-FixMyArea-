@@ -1,9 +1,8 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import { workerService } from '@/services/workerService';
-import { useIssues } from '@/context/IssueContext';
 import { DataTable } from '@/components/tables/DataTable';
 import { StatusBadge, PriorityBadge } from '@/components/common/StatusBadge';
 import { LoadingSpinner, EmptyState } from '@/components/common/EmptyState';
@@ -11,26 +10,28 @@ import { IssueStatus, Issue } from '@/types';
 import { Camera, Eye } from 'lucide-react';
 
 export default function WorkerTasksPage() {
-  const { issues: contextIssues } = useIssues();
   const [tasks, setTasks] = useState<Issue[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState<IssueStatus | ''>('');
 
-  useEffect(() => {
-    async function loadTasks() {
-      try {
-        setLoading(true);
-        const data = await workerService.getMyTasks();
-        setTasks(data as any);
-      } catch {
-        setTasks(contextIssues as any);
-      } finally {
-        setLoading(false);
-      }
+  const loadTasks = useCallback(async () => {
+    try {
+      setLoading(true);
+      setError(null);
+      const data = await workerService.getMyTasks();
+      setTasks((data as any) || []);
+    } catch (err: any) {
+      setError(err?.response?.data?.message || 'Unable to load assigned tasks.');
+      setTasks([]);
+    } finally {
+      setLoading(false);
     }
+  }, []);
 
+  useEffect(() => {
     loadTasks();
-  }, [contextIssues]);
+  }, [loadTasks]);
 
   const filtered = tasks.filter((t) => !statusFilter || t.status === statusFilter);
 
@@ -95,13 +96,26 @@ export default function WorkerTasksPage() {
         </select>
       </div>
 
+      {error && (
+        <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-sm flex items-center justify-between gap-4">
+          <span>{error}</span>
+          <button
+            type="button"
+            onClick={loadTasks}
+            className="px-3 py-1.5 rounded-lg bg-white border border-rose-300 text-xs font-bold text-rose-800 hover:bg-rose-100"
+          >
+            Retry
+          </button>
+        </div>
+      )}
+
       {loading ? (
         <LoadingSpinner label="Loading Field Worker Tasks..." />
-      ) : filtered.length === 0 ? (
+      ) : !error && filtered.length === 0 ? (
         <EmptyState title="No Assigned Tasks" description="You have no tasks matching your current status filter." />
-      ) : (
+      ) : !error ? (
         <DataTable columns={columns} data={filtered} keyExtractor={(t) => t.id} />
-      )}
+      ) : null}
     </div>
   );
 }

@@ -1,49 +1,39 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useCallback } from 'react';
 import Link from 'next/link';
 import { useAuth } from '@/context/AuthContext';
 import { dashboardService, OfficerDashboardData } from '@/services/dashboardService';
-import { useIssues } from '@/context/IssueContext';
 import { StatCard } from '@/components/common/StatCard';
 import { DataTable } from '@/components/tables/DataTable';
 import { StatusBadge, PriorityBadge } from '@/components/common/StatusBadge';
 import { LoadingSpinner, EmptyState } from '@/components/common/EmptyState';
-import { Inbox, Activity, CheckCircle2, Building2, ArrowRight, UserCheck } from 'lucide-react';
+import { Inbox, Activity, CheckCircle2, Building2, ArrowRight } from 'lucide-react';
 
 export default function DepartmentDashboardPage() {
   const { currentUser } = useAuth();
-  const { issues } = useIssues();
 
   const [dashboardData, setDashboardData] = useState<OfficerDashboardData | null>(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const loadDashboard = useCallback(async () => {
+    try {
+      setLoading(true);
+      setError(null);
+      const data = await dashboardService.getOfficerDashboard();
+      setDashboardData(data);
+    } catch (err: any) {
+      setError(err?.response?.data?.message || 'Unable to load department dashboard metrics.');
+      setDashboardData(null);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
-    async function loadDashboard() {
-      try {
-        setLoading(true);
-        const data = await dashboardService.getOfficerDashboard();
-        setDashboardData(data);
-      } catch {
-        // Fallback calculation from local context
-        const deptIssues = issues;
-        setDashboardData({
-          totalDepartmentIssues: deptIssues.length,
-          incomingIssues: deptIssues.filter((i) => i.status === 'Pending').length,
-          pendingIssues: deptIssues.filter((i) => i.status === 'Pending' || i.status === 'UnderReview').length,
-          inProgressIssues: deptIssues.filter((i) => i.status === 'InProgress' || i.status === 'Assigned').length,
-          resolvedIssues: deptIssues.filter((i) => i.status === 'Resolved').length,
-          assignedTasks: deptIssues.filter((i) => i.status === 'Assigned').length,
-          activeWorkers: 18,
-          recentDepartmentIssues: deptIssues.slice(0, 5) as any,
-        });
-      } finally {
-        setLoading(false);
-      }
-    }
-
     loadDashboard();
-  }, [issues]);
+  }, [loadDashboard]);
 
   const columns = [
     { header: 'Tracking #', accessorKey: 'trackingNumber' as const },
@@ -71,6 +61,21 @@ export default function DepartmentDashboardPage() {
 
   if (loading) {
     return <LoadingSpinner label="Loading Department Dashboard Metrics..." />;
+  }
+
+  if (error || !dashboardData) {
+    return (
+      <div className="p-5 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-sm flex items-center justify-between gap-4">
+        <span>{error || 'Unable to load department dashboard.'}</span>
+        <button
+          type="button"
+          onClick={loadDashboard}
+          className="px-3 py-1.5 rounded-lg bg-white border border-rose-300 text-xs font-bold text-rose-800 hover:bg-rose-100"
+        >
+          Retry
+        </button>
+      </div>
+    );
   }
 
   return (

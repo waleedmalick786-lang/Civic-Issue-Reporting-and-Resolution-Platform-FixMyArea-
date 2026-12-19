@@ -1,66 +1,150 @@
 'use client';
 
-import React, { useState } from 'react';
-import { useRouter } from 'next/navigation';
-import { ISSUE_CATEGORIES, DEFAULT_MAP_CENTER } from '@/constants';
+import React, { useState, useEffect, Suspense } from 'react';
+import Link from 'next/link';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { DEFAULT_MAP_CENTER } from '@/constants';
 import { Input, Textarea, Select, Button } from '@/components/forms/FormControls';
 import { ImageFilePicker } from '@/components/forms/ImageFilePicker';
 import { LeafletMap } from '@/components/maps/LeafletMap';
+import { LoadingSpinner } from '@/components/common/EmptyState';
 import { issueService } from '@/services/issueService';
-import { useAuth } from '@/context/AuthContext';
+import { categoryService } from '@/services/categoryService';
 import { useToast } from '@/context/ToastContext';
-import { MapPin } from 'lucide-react';
-import { useIssues } from '@/context/IssueContext';
+import { IssueCategory } from '@/types';
+import { MapPin, Compass } from 'lucide-react';
 
-export default function ReportIssuePage() {
+function ReportIssueInner() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { showToast } = useToast();
-  const { addIssue: addContextIssue } = useIssues();
-  const { currentUser } = useAuth();
 
   const [title, setTitle] = useState('');
-  const [categoryId, setCategoryId] = useState(ISSUE_CATEGORIES[0].id);
+  const [categories, setCategories] = useState<IssueCategory[]>([]);
+  const [loadingCategories, setLoadingCategories] = useState(true);
+  const [categoryError, setCategoryError] = useState<string | null>(null);
+  const [categoryId, setCategoryId] = useState('');
   const [description, setDescription] = useState('');
   const [address, setAddress] = useState('42 Main Avenue, Sector 4, Central City');
   const [landmark, setLandmark] = useState('');
   const [lat, setLat] = useState(DEFAULT_MAP_CENTER.lat);
   const [lng, setLng] = useState(DEFAULT_MAP_CENTER.lng);
-  const [images, setImages] = useState<string[]>([
-    'https://images.unsplash.com/photo-1515162816999-a0c47dc192f7?w=600',
-  ]);
+  const [images, setImages] = useState<string[]>([]);
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
   const [loading, setLoading] = useState(false);
+
+  // Restore selected coordinates & address from /citizen/select-location query params or sessionStorage
+  useEffect(() => {
+    const latParam = searchParams?.get('lat');
+    const lngParam = searchParams?.get('lng');
+    const addressParam = searchParams?.get('address');
+
+    const parsedLat = latParam !== null ? Number(latParam) : NaN;
+    const parsedLng = lngParam !== null ? Number(lngParam) : NaN;
+
+    if (
+      Number.isFinite(parsedLat) &&
+      Number.isFinite(parsedLng) &&
+      parsedLat >= -90 &&
+      parsedLat <= 90 &&
+      parsedLng >= -180 &&
+      parsedLng <= 180
+    ) {
+      setLat(parsedLat);
+      setLng(parsedLng);
+      if (addressParam && addressParam.trim()) {
+        setAddress(addressParam.trim());
+      }
+      if (typeof window !== 'undefined') {
+        sessionStorage.removeItem('fixmyarea_selected_location');
+      }
+      return;
+    }
+
+    if (typeof window !== 'undefined') {
+      try {
+        const stored = sessionStorage.getItem('fixmyarea_selected_location');
+        if (stored) {
+          const parsed = JSON.parse(stored);
+          if (Number.isFinite(parsed?.lat) && Number.isFinite(parsed?.lng)) {
+            setLat(parsed.lat);
+            setLng(parsed.lng);
+            if (typeof parsed.address === 'string' && parsed.address.trim()) {
+              setAddress(parsed.address.trim());
+            }
+          }
+          sessionStorage.removeItem('fixmyarea_selected_location');
+        }
+      } catch {
+        // Ignore storage parse error
+      }
+    }
+  }, [searchParams]);
+
+  // Load real active issue categories from backend
+  useEffect(() => {
+    let active = true;
+    async function loadCategories() {
+      try {
+        setLoadingCategories(true);
+        setCategoryError(null);
+        const list = await categoryService.getCategories();
+        if (active) {
+          setCategories(list);
+          if (list.length > 0) {
+            setCategoryId(String(list[0].id));
+          }
+        }
+      } catch (err: any) {
+        if (active) {
+          setCategoryError(err?.response?.data?.message || 'Unable to load issue categories.');
+        }
+      } finally {
+        if (active) setLoadingCategories(false);
+      }
+    }
+    loadCategories();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const handleLocationSelect = (selectedLat: number, selectedLng: number) => {
     setLat(selectedLat);
     setLng(selectedLng);
-    setAddress(`Lat: ${selectedLat.toFixed(4)}, Lng: ${selectedLng.toFixed(4)} (Sector 4, Central Ward)`);
+    setAddress(`Lat: ${selectedLat.toFixed(4)}, Lng: ${selectedLng.toFixed(4)}`);
     showToast('Location coordinates updated!', 'info');
   };
 
   const handleImagePickerChange = (updatedImages: string[], files?: File[]) => {
     setImages(updatedImages);
-    if (files && files.length > 0) {
-      setSelectedFiles(files);
+    if (files) {
+      setSelectedFiles((prev) => (updatedImages.length === 0 ? [] : [...prev, ...files]));
+    } else if (updatedImages.length === 0) {
+      setSelectedFiles([]);
     }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!title.trim() || !description.trim()) {
+    if (!title.trim() || !description.trim() || !categoryId) {
       showToast('Please fill in all required fields.', 'warning');
       return;
     }
 
+    const catIdNum = Number(categoryId);
+    if (!Number.isFinite(catIdNum) || catIdNum <= 0) {
+      showToast('Please select a valid category.', 'warning');
+      return;
+    }
+
     setLoading(true);
-    const categoryObj = ISSUE_CATEGORIES.find((c) => String(c.id) === String(categoryId));
+    const categoryObj = categories.find((c) => String(c.id) === String(categoryId));
     const categoryName = categoryObj?.name || 'General';
-    const catIdNum = typeof categoryId === 'number' ? categoryId : parseInt(String(categoryId).replace('cat-', '')) || 1;
 
     try {
       let created;
 
-      // If user selected File objects, use multipart/form-data POST /api/issues/upload
       if (selectedFiles && selectedFiles.length > 0) {
         const formData = new FormData();
         formData.append('title', title.trim());
@@ -77,7 +161,7 @@ export default function ReportIssuePage() {
 
         created = await issueService.createIssueWithUpload(formData);
       } else {
-        // Submit via JSON with Base64 or image URLs
+        const base64Only = images.filter((img) => img.startsWith('data:'));
         created = await issueService.createIssue({
           title: title.trim(),
           description: description.trim(),
@@ -87,26 +171,10 @@ export default function ReportIssuePage() {
           longitude: lng,
           address: address.trim(),
           landmark: landmark.trim() || undefined,
-          images,
-          base64Images: images.filter((img) => img.startsWith('data:')),
+          images: base64Only,
+          base64Images: base64Only,
         });
       }
-
-      // Also sync to local IssueContext for immediate UI reactivity
-      addContextIssue({
-        title: created.title,
-        description: created.description,
-        category: created.category,
-        categoryId: String(created.categoryId),
-        latitude: created.latitude,
-        longitude: created.longitude,
-        address: created.address,
-        landmark: created.landmark,
-        images: created.images,
-        citizenId: currentUser?.id || created.citizenId,
-        citizenName: currentUser?.name || created.citizenName,
-        citizenEmail: currentUser?.email || created.citizenEmail,
-      });
 
       showToast(`Complaint ${created.trackingNumber} submitted successfully!`, 'success');
       router.push(`/citizen/my-reports/${created.id}`);
@@ -126,6 +194,12 @@ export default function ReportIssuePage() {
         <p className="text-sm text-slate-600">Provide photos, description, and precise map coordinates.</p>
       </div>
 
+      {categoryError && (
+        <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-sm font-medium">
+          {categoryError}
+        </div>
+      )}
+
       <form onSubmit={handleSubmit} className="bg-white p-6 md:p-8 rounded-3xl border border-slate-200/90 shadow-xs space-y-6">
         <Input
           label="Issue Title *"
@@ -140,7 +214,12 @@ export default function ReportIssuePage() {
             label="Category *"
             value={categoryId}
             onChange={(e) => setCategoryId(e.target.value)}
-            options={ISSUE_CATEGORIES.map((c) => ({ value: String(c.id), label: c.name }))}
+            disabled={loadingCategories || categories.length === 0}
+            options={
+              categories.length > 0
+                ? categories.map((c) => ({ value: String(c.id), label: c.name }))
+                : [{ value: '', label: loadingCategories ? 'Loading categories...' : 'No categories available' }]
+            }
           />
           <Input
             label="Landmark / Reference Point (Optional)"
@@ -159,20 +238,27 @@ export default function ReportIssuePage() {
           required
         />
 
-        {/* Real File Input with Preview */}
         <ImageFilePicker
-          label="Photo Evidence *"
+          label="Photo Evidence (Optional)"
           images={images}
           onChange={handleImagePickerChange}
           maxFiles={4}
         />
 
         <div className="space-y-3 pt-4 border-t border-slate-100">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <label className="text-sm font-semibold text-slate-700">Click Map to Select Location *</label>
-            <span className="text-xs font-mono text-slate-700 font-bold">
-              Lat: {lat.toFixed(4)}, Lng: {lng.toFixed(4)}
-            </span>
+            <div className="flex items-center gap-3">
+              <Link
+                href="/citizen/select-location"
+                className="text-xs font-bold text-teal-700 hover:underline inline-flex items-center gap-1"
+              >
+                <Compass className="w-3.5 h-3.5" /> Fullscreen Map Picker
+              </Link>
+              <span className="text-xs font-mono text-slate-700 font-bold">
+                Lat: {lat.toFixed(4)}, Lng: {lng.toFixed(4)}
+              </span>
+            </div>
           </div>
 
           <LeafletMap selectedLocation={{ lat, lng }} onSelectLocation={handleLocationSelect} height="320px" />
@@ -186,10 +272,24 @@ export default function ReportIssuePage() {
           />
         </div>
 
-        <Button type="submit" variant="primary" className="w-full h-12 text-base font-bold" isLoading={loading}>
+        <Button
+          type="submit"
+          variant="primary"
+          className="w-full h-12 text-base font-bold"
+          isLoading={loading}
+          disabled={loadingCategories || categories.length === 0}
+        >
           Submit Complaint Report
         </Button>
       </form>
     </div>
+  );
+}
+
+export default function ReportIssuePage() {
+  return (
+    <Suspense fallback={<LoadingSpinner label="Loading Report Form..." />}>
+      <ReportIssueInner />
+    </Suspense>
   );
 }

@@ -1,11 +1,12 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { ISSUE_CATEGORIES } from '@/constants';
-import { useIssues } from '@/context/IssueContext';
+import { issueService } from '@/services/issueService';
+import { categoryService } from '@/services/categoryService';
 import { IssueCard } from '@/components/issues/IssueCard';
 import { LeafletMap } from '@/components/maps/LeafletMap';
+import { Issue, IssueCategory } from '@/types';
 import {
   ArrowRight,
   PlusCircle,
@@ -17,10 +18,44 @@ import {
 } from 'lucide-react';
 
 export default function LandingPage() {
-  const { issues } = useIssues();
+  const [issues, setIssues] = useState<Issue[]>([]);
+  const [categories, setCategories] = useState<IssueCategory[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    async function loadPublicData() {
+      try {
+        setLoading(true);
+        setError(null);
+        const [issuesData, categoriesData] = await Promise.all([
+          issueService.getIssues(),
+          categoryService.getCategories(),
+        ]);
+        if (active) {
+          setIssues(issuesData);
+          setCategories(categoriesData);
+        }
+      } catch (err: any) {
+        if (active) {
+          setError(err?.response?.data?.message || 'Unable to load live civic data right now.');
+        }
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+    loadPublicData();
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const latestIssues = issues.slice(0, 3);
   const resolvedCount = issues.filter((i) => i.status === 'Resolved').length;
-  const activeCount = issues.filter((i) => i.status === 'InProgress' || i.status === 'Assigned' || i.status === 'UnderReview').length;
+  const activeCount = issues.filter(
+    (i) => i.status === 'InProgress' || i.status === 'Assigned' || i.status === 'UnderReview'
+  ).length;
 
   return (
     <div className="space-y-20 pb-16">
@@ -66,15 +101,15 @@ export default function LandingPage() {
             {/* Quick Metrics Counter */}
             <div className="pt-8 border-t border-[#262930] grid grid-cols-3 gap-4 text-center lg:text-left animate-pop-up-3">
               <div>
-                <p className="text-2xl font-bold text-[#F2F0EC]">{issues.length}</p>
+                <p className="text-2xl font-bold text-[#F2F0EC]">{loading ? '—' : issues.length}</p>
                 <p className="text-xs text-[#8A909A]">Reported Issues</p>
               </div>
               <div>
-                <p className="text-2xl font-bold text-[#D98A3C]">{activeCount}</p>
+                <p className="text-2xl font-bold text-[#D98A3C]">{loading ? '—' : activeCount}</p>
                 <p className="text-xs text-[#8A909A]">Active In Progress</p>
               </div>
               <div>
-                <p className="text-2xl font-bold text-[#C93B3B]">{resolvedCount}</p>
+                <p className="text-2xl font-bold text-[#C93B3B]">{loading ? '—' : resolvedCount}</p>
                 <p className="text-xs text-[#8A909A]">Issues Resolved</p>
               </div>
             </div>
@@ -100,16 +135,24 @@ export default function LandingPage() {
               <div className="mt-4 p-3 bg-[#121417] rounded-xl border border-[#262930] flex items-center justify-between text-xs text-[#B0B5BE]">
                 <span className="flex items-center gap-2">
                   <MapPin className="w-4 h-4 text-[#D98A3C]" />
-                  <span>Central Ward Active Cluster</span>
+                  <span>Live Municipal Coverage Map</span>
                 </span>
                 <span className="font-bold text-[#F2F0EC] px-2.5 py-0.5 rounded-full bg-[#C93B3B]/20 border border-[#C93B3B]/40">
-                  {issues.length} Active Issues
+                  {loading ? 'Loading...' : `${issues.length} Total Reports`}
                 </span>
               </div>
             </div>
           </div>
         </div>
       </section>
+
+      {error && (
+        <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-sm font-medium">
+            {error}
+          </div>
+        </section>
+      )}
 
       {/* HOW IT WORKS */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -169,23 +212,30 @@ export default function LandingPage() {
           </Link>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-          {ISSUE_CATEGORIES.map((cat, idx) => (
-            <div
-              key={cat.id}
-              className="bg-[#181A1E] p-6 rounded-2xl border border-[#2A2D33] shadow-xs hover:shadow-lg hover:-translate-y-1 hover:border-[#D98A3C]/50 transition-all duration-200 flex items-start gap-4 group cursor-pointer animate-pop-up"
-              style={{ animationDelay: `${idx * 60}ms` }}
-            >
-              <div className="w-12 h-12 rounded-xl bg-[#202328] border border-[#2E323A] flex items-center justify-center text-[#D98A3C] group-hover:bg-[#D98A3C] group-hover:text-[#141517] transition-colors shrink-0">
-                <FileCheck className="w-6 h-6" />
-              </div>
-              <div>
-                <h3 className="font-bold text-[#F2F0EC] text-base group-hover:text-[#D98A3C] transition-colors">{cat.name}</h3>
-                <p className="text-xs text-[#8A909A] mt-1 leading-relaxed">{cat.description}</p>
-              </div>
-            </div>
-          ))}
-        </div>
+        {loading ? (
+          <p className="text-sm text-[#A0A5AE]">Loading issue categories...</p>
+        ) : categories.length === 0 ? (
+          <p className="text-sm text-[#A0A5AE]">No active categories available yet.</p>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+            {categories.map((cat, idx) => (
+              <Link
+                key={cat.id}
+                href={`/issues?category=${encodeURIComponent(cat.name)}`}
+                className="bg-[#181A1E] p-6 rounded-2xl border border-[#2A2D33] shadow-xs hover:shadow-lg hover:-translate-y-1 hover:border-[#D98A3C]/50 transition-all duration-200 flex items-start gap-4 group animate-pop-up"
+                style={{ animationDelay: `${idx * 60}ms` }}
+              >
+                <div className="w-12 h-12 rounded-xl bg-[#202328] border border-[#2E323A] flex items-center justify-center text-[#D98A3C] group-hover:bg-[#D98A3C] group-hover:text-[#141517] transition-colors shrink-0">
+                  <FileCheck className="w-6 h-6" />
+                </div>
+                <div>
+                  <h3 className="font-bold text-[#F2F0EC] text-base group-hover:text-[#D98A3C] transition-colors">{cat.name}</h3>
+                  <p className="text-xs text-[#8A909A] mt-1 leading-relaxed">{cat.description}</p>
+                </div>
+              </Link>
+            ))}
+          </div>
+        )}
       </section>
 
       {/* LATEST REPORTED ISSUES */}
@@ -200,13 +250,19 @@ export default function LandingPage() {
           </Link>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          {latestIssues.map((issue) => (
-            <div key={issue.id} className="animate-pop-up">
-              <IssueCard issue={issue} />
-            </div>
-          ))}
-        </div>
+        {loading ? (
+          <p className="text-sm text-[#A0A5AE]">Loading recent reported issues...</p>
+        ) : latestIssues.length === 0 ? (
+          <p className="text-sm text-[#A0A5AE]">No public issues reported yet.</p>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            {latestIssues.map((issue) => (
+              <div key={issue.id} className="animate-pop-up">
+                <IssueCard issue={issue} />
+              </div>
+            ))}
+          </div>
+        )}
       </section>
 
       {/* CTA BANNER */}

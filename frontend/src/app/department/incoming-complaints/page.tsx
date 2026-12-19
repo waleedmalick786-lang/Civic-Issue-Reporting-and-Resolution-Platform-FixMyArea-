@@ -1,10 +1,9 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import { departmentService } from '@/services/departmentService';
-import { useIssues } from '@/context/IssueContext';
-import { Issue, IssueStatus } from '@/types';
+import { Issue } from '@/types';
 import { StatusBadge, PriorityBadge } from '@/components/common/StatusBadge';
 import { DataTable } from '@/components/tables/DataTable';
 import { Modal } from '@/components/common/Modal';
@@ -15,60 +14,65 @@ import { CheckCircle2, XCircle, UserPlus, Search } from 'lucide-react';
 
 export default function IncomingComplaintsPage() {
   const { showToast } = useToast();
-  const { issues: contextIssues, updateIssueStatus: updateContextStatus } = useIssues();
 
   const [issues, setIssues] = useState<Issue[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [rejectingIssue, setRejectingIssue] = useState<Issue | null>(null);
   const [rejectionReason, setRejectionReason] = useState('');
+  const [submittingId, setSubmittingId] = useState<string | null>(null);
 
-  const loadIncomingIssues = async () => {
+  const loadIncomingIssues = useCallback(async () => {
     try {
       setLoading(true);
+      setError(null);
       const data = await departmentService.getIncomingDepartmentIssues();
       setIssues(data as any);
-    } catch {
-      // Fallback to local context if API is offline
-      setIssues(contextIssues);
+    } catch (err: any) {
+      setError(err?.response?.data?.message || 'Unable to load incoming department complaints.');
+      setIssues([]);
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     loadIncomingIssues();
-  }, [contextIssues]);
+  }, [loadIncomingIssues]);
 
   const handleAccept = async (issue: Issue) => {
+    if (submittingId) return;
+    setSubmittingId(issue.id);
     try {
       await departmentService.approveIssue(issue.id, {
         notes: 'Complaint approved for worker dispatch.',
       });
       showToast(`Complaint ${issue.trackingNumber} approved!`, 'success');
-      loadIncomingIssues();
-    } catch {
-      updateContextStatus(issue.id, 'UnderReview');
-      showToast(`Complaint ${issue.trackingNumber} accepted.`, 'success');
+      await loadIncomingIssues();
+    } catch (err: any) {
+      showToast(err?.response?.data?.message || 'Failed to approve complaint.', 'error');
+    } finally {
+      setSubmittingId(null);
     }
   };
 
   const handleRejectConfirm = async () => {
-    if (!rejectingIssue || !rejectionReason.trim()) return;
+    if (!rejectingIssue || !rejectionReason.trim() || submittingId) return;
 
+    setSubmittingId(rejectingIssue.id);
     try {
       await departmentService.rejectIssue(rejectingIssue.id, {
         rejectionReason: rejectionReason.trim(),
       });
-      showToast(`Complaint ${rejectingIssue.trackingNumber} rejected.`, 'warning');
+      showToast(`Complaint ${rejectingIssue.trackingNumber} rejected.`, 'info');
       setRejectingIssue(null);
       setRejectionReason('');
-      loadIncomingIssues();
-    } catch {
-      updateContextStatus(rejectingIssue.id, 'Rejected', rejectionReason.trim());
-      showToast(`Complaint ${rejectingIssue.trackingNumber} rejected.`, 'warning');
-      setRejectingIssue(null);
-      setRejectionReason('');
+      await loadIncomingIssues();
+    } catch (err: any) {
+      showToast(err?.response?.data?.message || 'Failed to reject complaint.', 'error');
+    } finally {
+      setSubmittingId(null);
     }
   };
 
@@ -97,13 +101,15 @@ export default function IncomingComplaintsPage() {
             <>
               <button
                 onClick={() => handleAccept(row)}
-                className="px-2.5 py-1 rounded-lg bg-slate-900 text-white text-xs font-bold hover:bg-slate-800 flex items-center gap-1"
+                disabled={submittingId === row.id}
+                className="px-2.5 py-1 rounded-lg bg-slate-900 text-white text-xs font-bold hover:bg-slate-800 flex items-center gap-1 disabled:opacity-50"
               >
                 <CheckCircle2 className="w-3.5 h-3.5" /> Accept
               </button>
               <button
                 onClick={() => setRejectingIssue(row)}
-                className="px-2.5 py-1 rounded-lg border border-slate-200 text-rose-600 hover:bg-rose-50 text-xs font-semibold flex items-center gap-1"
+                disabled={submittingId === row.id}
+                className="px-2.5 py-1 rounded-lg border border-slate-200 text-rose-600 hover:bg-rose-50 text-xs font-semibold flex items-center gap-1 disabled:opacity-50"
               >
                 <XCircle className="w-3.5 h-3.5" /> Reject
               </button>
@@ -142,13 +148,22 @@ export default function IncomingComplaintsPage() {
         </div>
       </div>
 
+      {error && (
+        <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-sm flex items-center justify-between gap-4">
+          <span>{error}</span>
+          <Button type="button" variant="outline" onClick={loadIncomingIssues}>
+            Retry
+          </Button>
+        </div>
+      )}
+
       {loading ? (
         <LoadingSpinner label="Loading Department Queue..." />
-      ) : filtered.length === 0 ? (
+      ) : !error && filtered.length === 0 ? (
         <EmptyState title="Queue Empty" description="No incoming complaints currently match your search query." />
-      ) : (
+      ) : !error ? (
         <DataTable columns={columns} data={filtered} keyExtractor={(i) => i.id} />
-      )}
+      ) : null}
 
       {/* Reject Modal */}
       <Modal isOpen={!!rejectingIssue} onClose={() => setRejectingIssue(null)} title="Reject Complaint Report">

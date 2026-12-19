@@ -24,8 +24,19 @@ export default function SelectLocationPage() {
   };
 
   const handleConfirm = () => {
+    if (typeof window !== 'undefined') {
+      sessionStorage.setItem(
+        'fixmyarea_selected_location',
+        JSON.stringify({ lat, lng, address: address.trim() })
+      );
+    }
     showToast('Location saved! Opening complaint form...', 'success');
-    router.push('/citizen/report-issue');
+    const params = new URLSearchParams({
+      lat: String(lat),
+      lng: String(lng),
+      address: address.trim(),
+    });
+    router.push(`/citizen/report-issue?${params.toString()}`);
   };
 
   return (

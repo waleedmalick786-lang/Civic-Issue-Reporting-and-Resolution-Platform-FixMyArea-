@@ -14,6 +14,7 @@ interface AuthContextType {
   isInitialized: boolean;
   login: (email: string, password?: string) => Promise<User>;
   registerCitizen: (fullName: string, email: string, password?: string, phone?: string) => Promise<User>;
+  updateCurrentUser: (user: User) => void;
   loginAsRole: (role: UserRole) => User | null;
   logout: () => void;
 }
@@ -121,6 +122,15 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     return foundUser;
   };
 
+  const updateCurrentUser = (updatedUser: User) => {
+    setCurrentUser(updatedUser);
+    setRole(updatedUser.role);
+    if (typeof window !== 'undefined') {
+      localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(updatedUser));
+      localStorage.setItem(ROLE_STORAGE_KEY, updatedUser.role);
+    }
+  };
+
   const logout = () => {
     setCurrentUser(null);
     setRole(null);
@@ -141,6 +151,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         isInitialized,
         login,
         registerCitizen,
+        updateCurrentUser,
         loginAsRole,
         logout,
       }}

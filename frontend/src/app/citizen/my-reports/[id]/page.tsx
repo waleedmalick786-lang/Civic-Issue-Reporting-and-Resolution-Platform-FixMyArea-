@@ -1,8 +1,7 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useCallback } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { useIssues } from '@/context/IssueContext';
 import { issueService, formatImageUrl } from '@/services/issueService';
 import { Issue } from '@/types';
 import { StatusBadge, PriorityBadge } from '@/components/common/StatusBadge';
@@ -10,53 +9,64 @@ import { IssueTimeline } from '@/components/issues/IssueTimeline';
 import { IssueCommentSection } from '@/components/issues/IssueCommentSection';
 import { LeafletMap } from '@/components/maps/LeafletMap';
 import { LoadingSpinner, EmptyState } from '@/components/common/EmptyState';
-import { useToast } from '@/context/ToastContext';
 import { MapPin, Calendar, ArrowLeft, ShieldCheck } from 'lucide-react';
 
 export default function MyReportDetailsPage() {
   const params = useParams();
   const router = useRouter();
   const issueId = params?.id as string;
-  const { showToast } = useToast();
-  const { issues, addComment } = useIssues();
 
   const [issue, setIssue] = useState<Issue | null>(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const loadIssue = useCallback(async () => {
+    if (!issueId) return;
+    try {
+      setLoading(true);
+      setError(null);
+      const fetched = await issueService.getIssueById(issueId);
+      setIssue(fetched ?? null);
+    } catch (err: any) {
+      if (err?.response?.status === 404) {
+        setIssue(null);
+      } else {
+        setError(err?.response?.data?.message || 'Unable to load complaint details.');
+      }
+    } finally {
+      setLoading(false);
+    }
+  }, [issueId]);
 
   useEffect(() => {
-    let active = true;
-    async function loadIssue() {
-      try {
-        setLoading(true);
-        const fetched = await issueService.getIssueById(issueId);
-        if (active && fetched) {
-          setIssue(fetched);
-          return;
-        }
-      } catch {
-        // Fallback to IssueContext match if present
-      } finally {
-        if (active) setLoading(false);
-      }
-      const fromContext = issues.find((i) => i.id === issueId || i.trackingNumber === issueId) || null;
-      if (active && fromContext) {
-        setIssue(fromContext);
-      }
-    }
-    if (issueId) loadIssue();
-    return () => {
-      active = false;
-    };
-  }, [issueId, issues]);
-
-  const handleAddComment = (commentText: string) => {
-    if (!issue) return;
-    addComment(issue.id, commentText, issue.citizenName, 'Citizen');
-    showToast('Comment posted.', 'success');
-  };
+    loadIssue();
+  }, [loadIssue]);
 
   if (loading && !issue) {
     return <LoadingSpinner label="Loading Report Details..." />;
+  }
+
+  if (error) {
+    return (
+      <div className="space-y-4">
+        <button
+          onClick={() => router.back()}
+          className="inline-flex items-center gap-2 text-xs font-bold text-slate-600 hover:text-slate-900 transition-colors"
+        >
+          <ArrowLeft className="w-4 h-4" /> Back to My Reports
+        </button>
+        <div className="p-5 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-sm flex items-center justify-between gap-4">
+          <span>{error}</span>
+          <button
+            type="button"
+            onClick={loadIssue}
+            className="px-3 py-1.5 rounded-lg bg-white border border-rose-300 text-xs font-bold text-rose-800 hover:bg-rose-100"
+          >
+            Retry
+          </button>
+        </div>
+      </div>
+    );
   }
 
   if (!issue) {
@@ -160,7 +170,6 @@ export default function MyReportDetailsPage() {
           <IssueCommentSection
             issueId={issue.id}
             comments={issue.comments || []}
-            onAddComment={handleAddComment}
           />
         </div>
 

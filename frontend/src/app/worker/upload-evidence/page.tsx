@@ -1,13 +1,12 @@
 'use client';
 
-import React, { useState, useEffect, Suspense } from 'react';
+import React, { useState, useEffect, useCallback, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { workerService } from '@/services/workerService';
 import { issueService } from '@/services/issueService';
 import { Textarea, Button } from '@/components/forms/FormControls';
 import { ImageFilePicker } from '@/components/forms/ImageFilePicker';
 import { LoadingSpinner } from '@/components/common/EmptyState';
-import { useIssues } from '@/context/IssueContext';
 import { useToast } from '@/context/ToastContext';
 import { ShieldCheck, ArrowLeft } from 'lucide-react';
 import { Issue } from '@/types';
@@ -19,10 +18,10 @@ function UploadEvidenceInner() {
   const taskId = searchParams?.get('id');
 
   const { showToast } = useToast();
-  const { issues: contextIssues, submitWorkerEvidence: submitContextEvidence } = useIssues();
 
   const [task, setTask] = useState<Issue | null>(null);
   const [loadingTask, setLoadingTask] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   const [beforeImages, setBeforeImages] = useState<string[]>([]);
   const [beforeFiles, setBeforeFiles] = useState<File[]>([]);
@@ -33,34 +32,35 @@ function UploadEvidenceInner() {
   const [notes, setNotes] = useState('Re-asphalted section, compacted surface, and cleared debris.');
   const [loading, setLoading] = useState(false);
 
-  useEffect(() => {
-    async function loadTask() {
-      try {
-        setLoadingTask(true);
-        if (taskId) {
-          const data = await issueService.getIssueById(taskId);
-          if (data) {
-            setTask(data as any);
-            if (data.images && data.images.length > 0) {
-              setBeforeImages([data.images[0]]);
-            }
+  const loadTask = useCallback(async () => {
+    try {
+      setLoadingTask(true);
+      setLoadError(null);
+      if (taskId) {
+        const data = await issueService.getIssueById(taskId);
+        if (data) {
+          setTask(data as any);
+          const realImages = (data.images || []).filter((img) => !img.includes('unsplash.com'));
+          if (realImages.length > 0) {
+            setBeforeImages([realImages[0]]);
           }
+        } else {
+          setTask(null);
         }
-      } catch {
-        const local = contextIssues.find((i) => i.id === taskId || i.trackingNumber === taskId);
-        if (local) {
-          setTask(local);
-          if (local.images && local.images.length > 0) {
-            setBeforeImages([local.images[0]]);
-          }
-        }
-      } finally {
-        setLoadingTask(false);
+      } else {
+        setTask(null);
       }
+    } catch (err: any) {
+      setLoadError(err?.response?.data?.message || 'Unable to load task details.');
+      setTask(null);
+    } finally {
+      setLoadingTask(false);
     }
+  }, [taskId]);
 
+  useEffect(() => {
     loadTask();
-  }, [taskId, contextIssues]);
+  }, [loadTask]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -92,15 +92,6 @@ function UploadEvidenceInner() {
     } catch (err: any) {
       const errorMsg = err.response?.data?.message || 'Failed to submit completion evidence.';
       showToast(errorMsg, 'error');
-
-      submitContextEvidence(task.id, {
-        beforeImageUrl: beforeImages[0],
-        afterImageUrl: afterImages[0],
-        notes: notes.trim(),
-        uploadedAt: new Date().toLocaleString(),
-        uploadedBy: task.assignedWorkerName || 'Field Worker',
-      });
-      router.push('/worker/history');
     } finally {
       setLoading(false);
     }
@@ -108,6 +99,26 @@ function UploadEvidenceInner() {
 
   if (loadingTask) {
     return <LoadingSpinner label="Loading Evidence Form..." />;
+  }
+
+  if (loadError) {
+    return (
+      <div className="max-w-3xl mx-auto py-8 px-4 space-y-4">
+        <Link href="/worker/tasks" className="inline-flex items-center gap-2 text-xs font-bold text-slate-600 hover:text-slate-900">
+          <ArrowLeft className="w-4 h-4" /> Back to My Tasks
+        </Link>
+        <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-sm flex items-center justify-between gap-4">
+          <span>{loadError}</span>
+          <button
+            type="button"
+            onClick={loadTask}
+            className="px-3 py-1.5 rounded-lg bg-white border border-rose-300 text-xs font-bold text-rose-800 hover:bg-rose-100"
+          >
+            Retry
+          </button>
+        </div>
+      </div>
+    );
   }
 
   if (!task) {

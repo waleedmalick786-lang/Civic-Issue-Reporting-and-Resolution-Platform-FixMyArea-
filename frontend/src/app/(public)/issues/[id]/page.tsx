@@ -1,8 +1,10 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { issueService, formatImageUrl } from '@/services/issueService';
+import { voteService } from '@/services/voteService';
+import { useAuth } from '@/context/AuthContext';
 import { StatusBadge, PriorityBadge } from '@/components/common/StatusBadge';
 import { IssueTimeline } from '@/components/issues/IssueTimeline';
 import { IssueCommentSection } from '@/components/issues/IssueCommentSection';
@@ -10,7 +12,6 @@ import { LeafletMap } from '@/components/maps/LeafletMap';
 import { LoadingSpinner, EmptyState } from '@/components/common/EmptyState';
 import { MapPin, ThumbsUp, Calendar, User, ArrowLeft, ShieldCheck } from 'lucide-react';
 import { useToast } from '@/context/ToastContext';
-import { useIssues } from '@/context/IssueContext';
 import { Issue } from '@/types';
 
 export default function IssueDetailsPage() {
@@ -18,64 +19,111 @@ export default function IssueDetailsPage() {
   const router = useRouter();
   const issueId = params?.id as string;
   const { showToast } = useToast();
-  const { issues: contextIssues, toggleUpvote, addComment } = useIssues();
+  const { isAuthenticated, role } = useAuth();
 
   const [issue, setIssue] = useState<Issue | null>(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [voting, setVoting] = useState(false);
+
+  const loadIssue = useCallback(async () => {
+    if (!issueId) return;
+    try {
+      setLoading(true);
+      setError(null);
+      const data = await issueService.getIssueById(issueId);
+      setIssue(data || null);
+    } catch (err: any) {
+      if (err?.response?.status === 404) {
+        setIssue(null);
+      } else {
+        setError(err?.response?.data?.message || 'Unable to load issue details.');
+      }
+    } finally {
+      setLoading(false);
+    }
+  }, [issueId]);
 
   useEffect(() => {
-    async function loadIssue() {
-      try {
-        setLoading(true);
-        const data = await issueService.getIssueById(issueId);
-        if (data) {
-          setIssue(data);
-        } else {
-          // Fallback to local context
-          const local = contextIssues.find((i) => i.id === issueId || i.trackingNumber === issueId);
-          setIssue(local || null);
-        }
-      } catch {
-        const local = contextIssues.find((i) => i.id === issueId || i.trackingNumber === issueId);
-        setIssue(local || null);
-      } finally {
-        setLoading(false);
-      }
-    }
-
-    if (issueId) {
-      loadIssue();
-    }
-  }, [issueId, contextIssues]);
+    loadIssue();
+  }, [loadIssue]);
 
   const handleUpvote = async () => {
-    if (!issue) return;
-    try {
-      const newCount = await issueService.upvote(issue.id);
-      setIssue((prev) =>
-        prev
-          ? {
-              ...prev,
-              upvotesCount: newCount,
-              hasUpvoted: !prev.hasUpvoted,
-            }
-          : null
-      );
-      showToast('Upvote updated successfully!', 'success');
-    } catch {
-      toggleUpvote(issue.id);
-      showToast(issue.hasUpvoted ? 'Upvote removed' : 'Thank you for upvoting this issue!', 'success');
+    if (!issue || voting) return;
+    if (!isAuthenticated) {
+      showToast('Please sign in as a citizen to upvote issues.', 'warning');
+      return;
     }
-  };
+    if (role && role !== 'Citizen') {
+      showToast('Only citizen accounts can upvote issues.', 'info');
+      return;
+    }
 
-  const handleAddComment = (commentText: string) => {
-    if (!issue) return;
-    addComment(issue.id, commentText, 'Community Resident', 'Citizen');
-    showToast('Comment posted successfully!', 'success');
+    setVoting(true);
+    try {
+      if (issue.hasUpvoted) {
+        const res = await voteService.removeVote(issue.id);
+        setIssue((prev) =>
+          prev
+            ? {
+                ...prev,
+                upvotesCount: res.upvotesCount,
+                hasUpvoted: false,
+              }
+            : null
+        );
+        showToast('Upvote removed.', 'info');
+      } else {
+        const res = await voteService.addVote(issue.id);
+        setIssue((prev) =>
+          prev
+            ? {
+                ...prev,
+                upvotesCount: res.upvotesCount,
+                hasUpvoted: true,
+              }
+            : null
+        );
+        showToast('Complaint upvoted!', 'success');
+      }
+    } catch (err: any) {
+      if (err?.response?.status === 401) {
+        showToast('Please sign in to upvote this issue.', 'warning');
+      } else if (err?.response?.status === 403) {
+        showToast('Only citizen accounts can upvote issues.', 'info');
+      } else {
+        showToast(err?.response?.data?.message || 'Failed to update upvote.', 'error');
+      }
+    } finally {
+      setVoting(false);
+    }
   };
 
   if (loading) {
     return <LoadingSpinner label="Loading Issue Details..." />;
+  }
+
+  if (error) {
+    return (
+      <div className="max-w-4xl mx-auto py-12 px-4 space-y-4">
+        <button
+          onClick={() => router.back()}
+          className="inline-flex items-center gap-2 text-xs font-bold text-slate-600 hover:text-slate-900 transition-colors"
+        >
+          <ArrowLeft className="w-4 h-4" /> Back to Issues
+        </button>
+        <div className="p-5 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-sm flex items-center justify-between gap-4">
+          <span>{error}</span>
+          <button
+            type="button"
+            onClick={loadIssue}
+            className="px-3 py-1.5 rounded-lg bg-white border border-rose-300 text-xs font-bold text-rose-800 hover:bg-rose-100"
+          >
+            Retry
+          </button>
+        </div>
+      </div>
+    );
   }
 
   if (!issue) {
@@ -140,7 +188,8 @@ export default function IssueDetailsPage() {
         {/* Action Button */}
         <button
           onClick={handleUpvote}
-          className={`px-6 py-3 rounded-2xl font-bold text-sm flex items-center gap-2 transition-all shrink-0 ${
+          disabled={voting}
+          className={`px-6 py-3 rounded-2xl font-bold text-sm flex items-center gap-2 transition-all shrink-0 disabled:opacity-60 ${
             issue.hasUpvoted
               ? 'bg-slate-900 text-white shadow-md shadow-slate-900/20'
               : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
@@ -208,7 +257,7 @@ export default function IssueDetailsPage() {
           )}
 
           <div className="bg-white p-6 rounded-3xl border border-slate-200/90 shadow-xs">
-            <IssueCommentSection issueId={issue.id} comments={issue.comments || []} onAddComment={handleAddComment} />
+            <IssueCommentSection issueId={issue.id} comments={issue.comments || []} />
           </div>
         </div>
 

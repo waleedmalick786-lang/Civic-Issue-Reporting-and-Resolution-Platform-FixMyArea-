@@ -1,50 +1,45 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useCallback } from 'react';
 import Link from 'next/link';
 import { dashboardService, AdminDashboardData } from '@/services/dashboardService';
-import { useIssues } from '@/context/IssueContext';
+import { issueService } from '@/services/issueService';
 import { StatCard } from '@/components/common/StatCard';
 import { DashboardAreaChart, DashboardBarChart, DashboardPieChart } from '@/components/charts/DashboardCharts';
 import { DataTable } from '@/components/tables/DataTable';
 import { StatusBadge } from '@/components/common/StatusBadge';
-import { LoadingSpinner } from '@/components/common/EmptyState';
-import { Users, FileText, Clock, CheckCircle2, Building2, ArrowRight, ShieldCheck } from 'lucide-react';
+import { LoadingSpinner, EmptyState } from '@/components/common/EmptyState';
+import { Issue } from '@/types';
+import { Users, FileText, Clock, CheckCircle2, ArrowRight } from 'lucide-react';
 
 export default function AdminDashboardPage() {
-  const { issues } = useIssues();
   const [dashboardData, setDashboardData] = useState<AdminDashboardData | null>(null);
+  const [recentIssues, setRecentIssues] = useState<Issue[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const loadDashboard = useCallback(async () => {
+    try {
+      setLoading(true);
+      setError(null);
+      const [data, issuesList] = await Promise.all([
+        dashboardService.getAdminDashboard(),
+        issueService.getIssues(),
+      ]);
+      setDashboardData(data);
+      setRecentIssues(issuesList.slice(0, 10));
+    } catch (err: any) {
+      setError(err?.response?.data?.message || 'Unable to load SuperAdmin dashboard metrics.');
+      setDashboardData(null);
+      setRecentIssues([]);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
-    async function loadDashboard() {
-      try {
-        setLoading(true);
-        const data = await dashboardService.getAdminDashboard();
-        setDashboardData(data);
-      } catch {
-        // Fallback calculations from local context
-        setDashboardData({
-          totalCitizens: 12450,
-          totalDepartmentOfficers: 16,
-          totalFieldWorkers: 69,
-          totalDepartments: 4,
-          totalIssues: issues.length,
-          pendingIssues: issues.filter((i) => i.status === 'Pending' || i.status === 'UnderReview').length,
-          inProgressIssues: issues.filter((i) => i.status === 'InProgress' || i.status === 'Assigned').length,
-          resolvedIssues: issues.filter((i) => i.status === 'Resolved').length,
-          rejectedIssues: issues.filter((i) => i.status === 'Rejected').length,
-          categoryBreakdown: [],
-          statusDistribution: [],
-          monthlyIssueTrends: [],
-        });
-      } finally {
-        setLoading(false);
-      }
-    }
-
     loadDashboard();
-  }, [issues]);
+  }, [loadDashboard]);
 
   const columns = [
     { header: 'Tracking #', accessorKey: 'trackingNumber' as const },
@@ -52,14 +47,42 @@ export default function AdminDashboardPage() {
     { header: 'Category', accessorKey: 'category' as const },
     {
       header: 'Status',
-      cell: (row: any) => <StatusBadge status={row.status} size="sm" />,
+      cell: (row: Issue) => <StatusBadge status={row.status} size="sm" />,
     },
     { header: 'Citizen', accessorKey: 'citizenName' as const },
-    { header: 'Date', accessorKey: 'createdAt' as const },
+    {
+      header: 'Date',
+      cell: (row: Issue) => (
+        <span className="text-xs text-slate-600">
+          {row.createdAt ? new Date(row.createdAt).toLocaleDateString() : '—'}
+        </span>
+      ),
+    },
   ];
 
   if (loading) {
     return <LoadingSpinner label="Loading Executive System Dashboard..." />;
+  }
+
+  if (error || !dashboardData) {
+    return (
+      <div className="space-y-6">
+        <div>
+          <span className="text-xs font-bold uppercase tracking-wider text-slate-500">Executive Control</span>
+          <h1 className="text-3xl font-extrabold text-slate-900 mt-1">Super Admin System Dashboard</h1>
+        </div>
+        <div className="p-5 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-sm flex items-center justify-between gap-4">
+          <span>{error || 'Unable to load dashboard data.'}</span>
+          <button
+            type="button"
+            onClick={loadDashboard}
+            className="px-3 py-1.5 rounded-lg bg-white border border-rose-300 text-xs font-bold text-rose-800 hover:bg-rose-100"
+          >
+            Retry
+          </button>
+        </div>
+      </div>
+    );
   }
 
   return (
@@ -124,7 +147,11 @@ export default function AdminDashboardPage() {
             View All Complaints <ArrowRight className="w-3.5 h-3.5" />
           </Link>
         </div>
-        <DataTable columns={columns} data={issues} keyExtractor={(r) => r.id} />
+        {recentIssues.length === 0 ? (
+          <EmptyState title="No Complaints Yet" description="System complaints will appear here once citizens submit reports." />
+        ) : (
+          <DataTable columns={columns} data={recentIssues} keyExtractor={(r) => r.id} />
+        )}
       </div>
     </div>
   );

@@ -22,24 +22,36 @@ export const IssueCommentSection: React.FC<IssueCommentSectionProps> = ({
 }) => {
   const [comments, setComments] = useState<IssueComment[]>(propComments || initialComments);
   const [newComment, setNewComment] = useState('');
+  const [loadingComments, setLoadingComments] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const { currentUser, isAuthenticated } = useAuth();
   const { showToast } = useToast();
 
   useEffect(() => {
+    let active = true;
     async function loadComments() {
       if (!issueId) return;
       try {
+        setLoadingComments(true);
+        setLoadError(null);
         const data = await commentService.getComments(issueId);
-        if (data && data.length > 0) {
-          setComments(data);
+        if (active) {
+          setComments(data || []);
         }
-      } catch {
-        // Keep initial or local comments on error
+      } catch (err: any) {
+        if (active) {
+          setLoadError(err?.response?.data?.message || 'Unable to load comments.');
+        }
+      } finally {
+        if (active) setLoadingComments(false);
       }
     }
 
     loadComments();
+    return () => {
+      active = false;
+    };
   }, [issueId]);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -54,19 +66,15 @@ export const IssueCommentSection: React.FC<IssueCommentSectionProps> = ({
     setSubmitting(true);
 
     try {
-      const created = await commentService.addComment(issueId, newComment.trim());
+      const text = newComment.trim();
+      const created = await commentService.addComment(issueId, text);
       setComments((prev) => [created, ...prev]);
       showToast('Comment posted successfully!', 'success');
       setNewComment('');
-      if (onAddComment) onAddComment(newComment.trim());
+      if (onAddComment) onAddComment(text);
     } catch (err: any) {
       const errorMsg = err.response?.data?.message || 'Failed to post comment.';
       showToast(errorMsg, 'error');
-
-      if (onAddComment) {
-        onAddComment(newComment.trim());
-        setNewComment('');
-      }
     } finally {
       setSubmitting(false);
     }
@@ -76,9 +84,17 @@ export const IssueCommentSection: React.FC<IssueCommentSectionProps> = ({
     <div className="space-y-6">
       <h3 className="font-bold text-slate-900 text-lg">Discussion & Updates ({comments.length})</h3>
 
+      {loadError && (
+        <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700">
+          {loadError}
+        </div>
+      )}
+
       {/* Comment List */}
       <div className="space-y-4">
-        {comments.length === 0 ? (
+        {loadingComments ? (
+          <p className="text-sm text-slate-500">Loading comments...</p>
+        ) : comments.length === 0 ? (
           <p className="text-sm text-slate-500 italic">No comments yet. Be the first to leave a comment.</p>
         ) : (
           comments.map((c) => (
@@ -94,7 +110,9 @@ export const IssueCommentSection: React.FC<IssueCommentSectionProps> = ({
                       {c.authorRole}
                     </span>
                   </div>
-                  <span className="text-[11px] text-slate-400">{c.createdAt}</span>
+                  <span className="text-[11px] text-slate-400">
+                    {c.createdAt ? new Date(c.createdAt).toLocaleString() : ''}
+                  </span>
                 </div>
                 <p className="text-xs text-slate-700 leading-relaxed">{c.comment || (c as any).commentText}</p>
               </div>

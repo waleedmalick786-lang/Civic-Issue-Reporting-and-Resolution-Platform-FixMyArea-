@@ -1,37 +1,37 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import { issueService } from '@/services/issueService';
 import { IssueCard } from '@/components/issues/IssueCard';
 import { LoadingSpinner, EmptyState } from '@/components/common/EmptyState';
 import { PlusCircle, Search } from 'lucide-react';
 import { Issue, IssueStatus } from '@/types';
-import { useIssues } from '@/context/IssueContext';
 
 export default function MyReportsPage() {
-  const { issues: contextIssues } = useIssues();
   const [reports, setReports] = useState<Issue[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState<IssueStatus | ''>('');
   const [search, setSearch] = useState('');
 
-  useEffect(() => {
-    async function loadMyReports() {
-      try {
-        setLoading(true);
-        const data = await issueService.getMyIssues();
-        setReports(data);
-      } catch {
-        // Fallback to local IssueContext if API is offline
-        setReports(contextIssues);
-      } finally {
-        setLoading(false);
-      }
+  const loadMyReports = useCallback(async () => {
+    try {
+      setLoading(true);
+      setError(null);
+      const data = await issueService.getMyIssues();
+      setReports(data);
+    } catch (err: any) {
+      setError(err?.response?.data?.message || 'Unable to load your submitted reports.');
+      setReports([]);
+    } finally {
+      setLoading(false);
     }
+  }, []);
 
+  useEffect(() => {
     loadMyReports();
-  }, [contextIssues]);
+  }, [loadMyReports]);
 
   const filtered = reports.filter((issue) => {
     const matchesStatus = !statusFilter || issue.status === statusFilter;
@@ -87,10 +87,23 @@ export default function MyReportsPage() {
         </select>
       </div>
 
+      {error && (
+        <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-sm flex items-center justify-between gap-4">
+          <span>{error}</span>
+          <button
+            type="button"
+            onClick={loadMyReports}
+            className="px-3 py-1.5 rounded-lg bg-white border border-rose-300 text-xs font-bold text-rose-800 hover:bg-rose-100"
+          >
+            Retry
+          </button>
+        </div>
+      )}
+
       {/* Cards Grid */}
       {loading ? (
         <LoadingSpinner label="Loading Your Reports..." />
-      ) : filtered.length === 0 ? (
+      ) : !error && filtered.length === 0 ? (
         <EmptyState
           title="No Complaint Reports Found"
           description="You have no submitted reports matching your search query or filter."
@@ -103,13 +116,13 @@ export default function MyReportsPage() {
             </Link>
           }
         />
-      ) : (
+      ) : !error ? (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {filtered.map((issue) => (
             <IssueCard key={issue.id} issue={issue} detailHref={`/citizen/my-reports/${issue.id}`} />
           ))}
         </div>
-      )}
+      ) : null}
     </div>
   );
 }
