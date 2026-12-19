@@ -207,6 +207,11 @@ public class DepartmentWorkflowService : IDepartmentWorkflowService
 
         ValidateOfficerDepartmentAccess(officer, issue, isSuperAdmin);
 
+        if (issue.Status == IssueStatus.Resolved || issue.Status == IssueStatus.Closed || issue.Status == IssueStatus.Rejected)
+        {
+            throw new InvalidOperationException($"Cannot assign a worker to a complaint with status '{issue.Status}'.");
+        }
+
         // Fetch worker and validate department & active status
         var worker = await _context.Users
             .Include(u => u.Department)
@@ -234,6 +239,13 @@ public class DepartmentWorkflowService : IDepartmentWorkflowService
             throw new InvalidOperationException($"Field worker '{worker.FullName}' belongs to department '{worker.Department?.Name ?? "Unassigned"}' and cannot be assigned to issue under department '{issue.Department?.Name}'.");
         }
 
+        // Prevent duplicate assignment to the same worker on an already active assignment
+        if ((issue.Status == IssueStatus.Assigned || issue.Status == IssueStatus.InProgress) &&
+            string.Equals(issue.AssignedWorkerId, worker.Id, StringComparison.Ordinal))
+        {
+            throw new InvalidOperationException($"Field worker '{worker.FullName}' is already assigned to this complaint.");
+        }
+
         if (!issue.DepartmentId.HasValue && worker.DepartmentId.HasValue)
         {
             issue.DepartmentId = worker.DepartmentId;
@@ -244,11 +256,32 @@ public class DepartmentWorkflowService : IDepartmentWorkflowService
             issue.Priority = dto.Priority.Value;
         }
 
+        var previousWorkerId = issue.AssignedWorkerId;
+
         issue.AssignedWorkerId = worker.Id;
         issue.Status = IssueStatus.Assigned;
         issue.UpdatedAt = DateTime.UtcNow;
 
         worker.WorkerStatus = WorkerStatus.OnTask;
+
+        // If reassigning from a previous worker, recalculate their availability
+        if (!string.IsNullOrEmpty(previousWorkerId) && !string.Equals(previousWorkerId, worker.Id, StringComparison.Ordinal))
+        {
+            var hasOtherActiveTasks = await _context.Issues
+                .AsNoTracking()
+                .AnyAsync(i => i.Id != issue.Id &&
+                               i.AssignedWorkerId == previousWorkerId &&
+                               (i.Status == IssueStatus.Assigned || i.Status == IssueStatus.InProgress));
+
+            if (!hasOtherActiveTasks)
+            {
+                var previousWorker = await _context.Users.FindAsync(previousWorkerId);
+                if (previousWorker != null)
+                {
+                    previousWorker.WorkerStatus = WorkerStatus.Available;
+                }
+            }
+        }
 
         _context.IssueStatusHistories.Add(new IssueStatusHistory
         {
