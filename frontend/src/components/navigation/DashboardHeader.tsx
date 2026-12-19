@@ -9,6 +9,8 @@ import { Bell, Menu, UserCheck, Shield, HardHat, User as UserIcon, CheckCheck } 
 import { notificationService } from '@/services/notificationService';
 import { startSignalRConnection } from '@/services/signalrService';
 import { IS_DEMO_MODE } from '@/services/api';
+import { formatImageUrl } from '@/services/issueService';
+import { useToast } from '@/context/ToastContext';
 
 interface DashboardHeaderProps {
   onMobileMenuToggle?: () => void;
@@ -17,41 +19,72 @@ interface DashboardHeaderProps {
 export const DashboardHeader: React.FC<DashboardHeaderProps> = ({ onMobileMenuToggle }) => {
   const router = useRouter();
   const { currentUser, role, loginAsRole, isAuthenticated } = useAuth();
+  const { showToast } = useToast();
   const [showNotifications, setShowNotifications] = useState(false);
   const [mounted, setMounted] = useState(false);
 
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
+  const [notifError, setNotifError] = useState<string | null>(null);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setMounted(true);
   }, []);
 
-  // Fetch initial notifications & initialize SignalR connection
+  // Fetch initial notifications & initialize SignalR connection with unmount cleanup
   useEffect(() => {
-    async function initNotifications() {
-      if (!isAuthenticated) return;
+    if (!mounted || !isAuthenticated) return;
 
+    let active = true;
+    let unsubscribeSignalR: (() => Promise<void>) | undefined;
+
+    async function initNotifications() {
       try {
-        const items = await notificationService.getNotifications();
-        const count = await notificationService.getUnreadCount();
+        setNotifError(null);
+        const [items, count] = await Promise.all([
+          notificationService.getNotifications(),
+          notificationService.getUnreadCount(),
+        ]);
+        if (!active) return;
         setNotifications(items);
         setUnreadCount(count);
 
-        // Start SignalR Hub connection with live event listener
-        await startSignalRConnection((newNotification) => {
-          setNotifications((prev) => [newNotification, ...prev]);
-          setUnreadCount((prev) => prev + 1);
-        });
-      } catch {
-        // Fallback gracefully
+        const unsubscribe = await startSignalRConnection(
+          (newNotification) => {
+            if (!active) return;
+            setNotifications((prev) =>
+              prev.some((n) => n.id === newNotification.id) ? prev : [newNotification, ...prev]
+            );
+            setUnreadCount((prev) => prev + 1);
+          },
+          () => {
+            if (active) {
+              initNotifications();
+            }
+          }
+        );
+
+        if (!active) {
+          await unsubscribe();
+        } else {
+          unsubscribeSignalR = unsubscribe;
+        }
+      } catch (err: any) {
+        if (active) {
+          setNotifError(err?.response?.data?.message || 'Unable to load notifications.');
+        }
       }
     }
 
-    if (mounted && isAuthenticated) {
-      initNotifications();
-    }
+    initNotifications();
+
+    return () => {
+      active = false;
+      if (unsubscribeSignalR) {
+        unsubscribeSignalR();
+      }
+    };
   }, [mounted, isAuthenticated]);
 
   const rolesList: { role: UserRole; label: string; icon: React.ElementType }[] = [
@@ -81,7 +114,7 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({ onMobileMenuTo
 
   const displayName = mounted && currentUser?.name ? currentUser.name : 'User';
   const displayRole = mounted && role ? role : 'Visitor';
-  const displayAvatar = mounted && currentUser?.avatar ? currentUser.avatar : null;
+  const displayAvatar = mounted && currentUser?.avatar ? formatImageUrl(currentUser.avatar) : '';
   const initials = displayName
     .split(' ')
     .filter(Boolean)
@@ -106,7 +139,7 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({ onMobileMenuTo
       setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
       setUnreadCount(0);
     } catch {
-      // Ignore error
+      showToast('Failed to mark notifications as read.', 'error');
     }
   };
 
@@ -199,7 +232,9 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({ onMobileMenuTo
                 </div>
               </div>
               <div className="space-y-2.5 max-h-64 overflow-y-auto">
-                {notifications.length === 0 ? (
+                {notifError ? (
+                  <p className="text-xs text-rose-600 text-center py-4">{notifError}</p>
+                ) : notifications.length === 0 ? (
                   <p className="text-xs text-slate-500 italic text-center py-4">No notifications yet.</p>
                 ) : (
                   notifications.map((n) => (

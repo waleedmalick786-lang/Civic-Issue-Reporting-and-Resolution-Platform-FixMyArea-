@@ -6,19 +6,37 @@ export interface UnreadCountResponse {
   unreadCount: number;
 }
 
+export function formatNotificationTimestamp(raw?: string | Date): string {
+  const date = raw ? (raw instanceof Date ? raw : new Date(raw)) : new Date();
+  if (Number.isNaN(date.getTime())) {
+    return typeof raw === 'string' ? raw : '';
+  }
+  return date.toLocaleString([], {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
+export function mapNotificationDto(n: any): NotificationItem {
+  return {
+    id: n.id,
+    title: n.title,
+    message: n.message,
+    type: n.type === 1 ? 'success' : n.type === 2 ? 'warning' : n.type === 3 ? 'alert' : 'info',
+    isRead: n.isRead ?? false,
+    createdAt: formatNotificationTimestamp(n.createdAt),
+    link: n.targetLink || (n.relatedIssueId ? `/citizen/my-reports/${n.relatedIssueId}` : undefined),
+  };
+}
+
 export const notificationService = {
   async getNotifications(): Promise<NotificationItem[]> {
     if (!IS_DEMO_MODE) {
       const response = await apiClient.get<any[]>('/notifications');
-      return response.data.map((n) => ({
-        id: n.id,
-        title: n.title,
-        message: n.message,
-        type: n.type === 1 ? 'success' : n.type === 2 ? 'warning' : n.type === 3 ? 'alert' : 'info',
-        isRead: n.isRead,
-        createdAt: new Date(n.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-        link: n.targetLink || (n.relatedIssueId ? `/citizen/my-reports/${n.relatedIssueId}` : undefined),
-      }));
+      return response.data.map(mapNotificationDto);
     }
 
     return MOCK_NOTIFICATIONS;

@@ -17,13 +17,17 @@ export interface CreateIssueInput {
   base64Images?: string[];
 }
 
-// Helper to format backend relative image paths to full URLs
+// Helper to format backend relative image paths to full URLs (returns empty string if unavailable)
 export function formatImageUrl(path?: string): string {
-  if (!path) return 'https://images.unsplash.com/photo-1515162816999-a0c47dc192f7?w=600';
+  if (!path || path.includes('unsplash.com')) return '';
   if (path.startsWith('http://') || path.startsWith('https://') || path.startsWith('data:')) {
     return path;
   }
   return `${API_ORIGIN}${path.startsWith('/') ? '' : '/'}${path}`;
+}
+
+export function formatImageList(paths?: string[]): string[] {
+  return (paths || []).map(formatImageUrl).filter(Boolean);
 }
 
 export const issueService = {
@@ -35,7 +39,7 @@ export const issueService = {
       const response = await apiClient.get<Issue[]>('/issues', { params });
       return response.data.map((i) => ({
         ...i,
-        images: i.images?.map(formatImageUrl) || [],
+        images: formatImageList(i.images),
       }));
     }
 
@@ -62,7 +66,7 @@ export const issueService = {
       const i = response.data;
       return {
         ...i,
-        images: i.images?.map(formatImageUrl) || [],
+        images: formatImageList(i.images),
       };
     }
     return MOCK_ISSUES.find((i) => i.id === id || i.trackingNumber === id);
@@ -76,7 +80,7 @@ export const issueService = {
       const response = await apiClient.get<Issue[]>('/issues/my-issues');
       return response.data.map((i) => ({
         ...i,
-        images: i.images?.map(formatImageUrl) || [],
+        images: formatImageList(i.images),
       }));
     }
     return MOCK_ISSUES;
@@ -100,7 +104,7 @@ export const issueService = {
       const created = response.data;
       return {
         ...created,
-        images: created.images?.map(formatImageUrl) || [],
+        images: formatImageList(created.images),
       };
     }
 
@@ -118,7 +122,7 @@ export const issueService = {
       longitude: input.longitude,
       address: input.address,
       landmark: input.landmark,
-      images: input.images || ['https://images.unsplash.com/photo-1515162816999-a0c47dc192f7?w=600'],
+      images: input.images || [],
       citizenId: 'user-citizen-1',
       citizenName: 'Alex Johnson',
       citizenEmail: 'citizen@fixmyarea.com',
@@ -154,7 +158,7 @@ export const issueService = {
       const created = response.data;
       return {
         ...created,
-        images: created.images?.map(formatImageUrl) || [],
+        images: formatImageList(created.images),
       };
     }
 

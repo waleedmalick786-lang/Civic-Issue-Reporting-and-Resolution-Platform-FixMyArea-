@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import { notificationService } from '@/services/notificationService';
 import { startSignalRConnection } from '@/services/signalrService';
@@ -12,29 +12,58 @@ import { NotificationItem } from '@/types';
 export default function NotificationsPage() {
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const { showToast } = useToast();
 
-  const loadNotifications = async () => {
+  const loadNotifications = useCallback(async () => {
     try {
       setLoading(true);
+      setError(null);
       const data = await notificationService.getNotifications();
       setNotifications(data);
-    } catch {
-      // Fallback
+    } catch (err: any) {
+      const msg = err?.response?.data?.message || 'Unable to load notifications.';
+      setError(msg);
+      showToast(msg, 'error');
     } finally {
       setLoading(false);
     }
-  };
+  }, [showToast]);
 
   useEffect(() => {
+    let active = true;
+    let unsubscribeSignalR: (() => Promise<void>) | undefined;
+
     loadNotifications();
 
-    // Start SignalR listener for live incoming notifications on this page
-    startSignalRConnection((newNotification) => {
-      setNotifications((prev) => [newNotification, ...prev]);
-      showToast(`New Notification: ${newNotification.title}`, 'info');
+    startSignalRConnection(
+      (newNotification) => {
+        if (!active) return;
+        setNotifications((prev) =>
+          prev.some((n) => n.id === newNotification.id) ? prev : [newNotification, ...prev]
+        );
+        showToast(`New Notification: ${newNotification.title}`, 'info');
+      },
+      () => {
+        if (active) {
+          loadNotifications();
+        }
+      }
+    ).then((unsubscribe) => {
+      if (!active) {
+        unsubscribe();
+      } else {
+        unsubscribeSignalR = unsubscribe;
+      }
     });
-  }, []);
+
+    return () => {
+      active = false;
+      if (unsubscribeSignalR) {
+        unsubscribeSignalR();
+      }
+    };
+  }, [loadNotifications, showToast]);
 
   const handleMarkRead = async (id: string) => {
     try {
@@ -58,7 +87,7 @@ export default function NotificationsPage() {
 
   return (
     <div className="max-w-4xl mx-auto space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-4">
         <div>
           <span className="text-xs font-bold uppercase tracking-wider text-slate-500">Inbox</span>
           <h1 className="text-3xl font-extrabold text-slate-900 mt-1">Notifications</h1>
@@ -67,18 +96,32 @@ export default function NotificationsPage() {
 
         <button
           onClick={handleMarkAllRead}
-          className="inline-flex items-center gap-2 text-xs font-bold text-slate-900 hover:text-slate-700 bg-slate-100 px-3 py-2 rounded-xl border border-slate-200"
+          disabled={loading || notifications.length === 0}
+          className="inline-flex items-center gap-2 text-xs font-bold text-slate-900 hover:text-slate-700 bg-slate-100 px-3 py-2 rounded-xl border border-slate-200 disabled:opacity-50"
         >
           <CheckCheck className="w-4 h-4" />
           Mark All Read
         </button>
       </div>
 
+      {error && (
+        <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-sm flex items-center justify-between gap-4">
+          <span>{error}</span>
+          <button
+            type="button"
+            onClick={loadNotifications}
+            className="px-3 py-1.5 rounded-lg bg-white border border-rose-300 text-xs font-bold text-rose-800 hover:bg-rose-100"
+          >
+            Retry
+          </button>
+        </div>
+      )}
+
       {loading ? (
         <LoadingSpinner label="Loading Notifications..." />
-      ) : notifications.length === 0 ? (
+      ) : !error && notifications.length === 0 ? (
         <EmptyState title="No Notifications Found" description="You have no notification alerts in your inbox." />
-      ) : (
+      ) : !error ? (
         <div className="bg-white rounded-3xl border border-slate-200/90 shadow-xs divide-y divide-slate-100 overflow-hidden">
           {notifications.map((n) => (
             <div
@@ -87,12 +130,16 @@ export default function NotificationsPage() {
                 n.isRead ? 'bg-white' : 'bg-slate-50'
               }`}
             >
-              <div className={`p-2.5 rounded-xl shrink-0 mt-0.5 ${n.type === 'success' ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-800'}`}>
+              <div
+                className={`p-2.5 rounded-xl shrink-0 mt-0.5 ${
+                  n.type === 'success' ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-800'
+                }`}
+              >
                 {n.type === 'success' ? <CheckCircle2 className="w-5 h-5" /> : <Bell className="w-5 h-5" />}
               </div>
 
               <div className="flex-1 min-w-0">
-                <div className="flex items-center justify-between mb-1">
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
                   <h4 className="font-bold text-slate-900 text-sm">{n.title}</h4>
                   <span className="text-[11px] text-slate-400 font-mono">{n.createdAt}</span>
                 </div>
@@ -100,10 +147,15 @@ export default function NotificationsPage() {
 
                 <div className="flex items-center justify-between">
                   {n.link ? (
-                    <Link href={n.link} className="text-xs font-bold text-slate-900 hover:underline inline-flex items-center gap-1">
+                    <Link
+                      href={n.link}
+                      className="text-xs font-bold text-slate-900 hover:underline inline-flex items-center gap-1"
+                    >
                       View Details <ArrowRight className="w-3 h-3" />
                     </Link>
-                  ) : <span />}
+                  ) : (
+                    <span />
+                  )}
 
                   {!n.isRead && (
                     <button
@@ -118,7 +170,7 @@ export default function NotificationsPage() {
             </div>
           ))}
         </div>
-      )}
+      ) : null}
     </div>
   );
 }

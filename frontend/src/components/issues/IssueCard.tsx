@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { Issue } from '@/types';
 import { StatusBadge, PriorityBadge } from '../common/StatusBadge';
-import { MapPin, ThumbsUp, ArrowRight, MessageCircle } from 'lucide-react';
+import { MapPin, ThumbsUp, ArrowRight, MessageCircle, Image as ImageIcon } from 'lucide-react';
 import { useToast } from '@/context/ToastContext';
 import { voteService } from '@/services/voteService';
 import { formatImageUrl } from '@/services/issueService';
@@ -20,11 +20,14 @@ export const IssueCard: React.FC<IssueCardProps> = ({ issue, detailHref, onUpvot
   const [upvotes, setUpvotes] = useState(issue.upvotesCount);
   const [hasUpvoted, setHasUpvoted] = useState(issue.hasUpvoted);
   const [voting, setVoting] = useState(false);
+  const [imgFailed, setImgFailed] = useState(false);
+  const primaryImage = !imgFailed ? formatImageUrl(issue.images?.[0]) : '';
 
   useEffect(() => {
     setUpvotes(issue.upvotesCount);
     setHasUpvoted(issue.hasUpvoted);
-  }, [issue.upvotesCount, issue.hasUpvoted]);
+    setImgFailed(false);
+  }, [issue.upvotesCount, issue.hasUpvoted, issue.images]);
 
   const handleUpvote = async (e: React.MouseEvent) => {
     e.preventDefault();
@@ -61,11 +64,19 @@ export const IssueCard: React.FC<IssueCardProps> = ({ issue, detailHref, onUpvot
     <div className="bg-white rounded-2xl border border-slate-200/90 overflow-hidden shadow-xs hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 flex flex-col group">
       {/* Card Image */}
       <div className="relative h-48 w-full bg-slate-100 overflow-hidden">
-        <img
-          src={formatImageUrl(issue.images?.[0])}
-          alt={issue.title}
-          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-        />
+        {primaryImage ? (
+          <img
+            src={primaryImage}
+            alt={issue.title}
+            onError={() => setImgFailed(true)}
+            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+          />
+        ) : (
+          <div className="w-full h-full flex flex-col items-center justify-center gap-2 bg-linear-to-br from-slate-100 to-slate-200 text-slate-400">
+            <ImageIcon className="w-8 h-8" />
+            <span className="text-[11px] font-semibold uppercase tracking-wider">No Photo Attached</span>
+          </div>
+        )}
         <div className="absolute top-3 left-3 flex gap-2">
           <StatusBadge status={issue.status} size="sm" />
           <PriorityBadge priority={issue.priority} size="sm" />

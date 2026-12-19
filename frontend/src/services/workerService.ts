@@ -1,7 +1,7 @@
 import { apiClient, IS_DEMO_MODE } from './api';
 import { FieldWorker, IssueStatus } from '@/types';
 import { MOCK_FIELD_WORKERS } from '@/mock-data';
-import { IssueDto, formatImageUrl } from './issueService';
+import { IssueDto, formatImageList } from './issueService';
 
 export interface UpdateProgressInput {
   status: IssueStatus;
@@ -60,7 +60,7 @@ export const workerService = {
       const response = await apiClient.get<IssueDto[]>('/worker/my-tasks');
       return response.data.map((t) => ({
         ...t,
-        images: t.images?.map(formatImageUrl) || [],
+        images: formatImageList(t.images),
       }));
     }
     return [];
@@ -72,7 +72,7 @@ export const workerService = {
       const data = response.data;
       return {
         ...data,
-        images: data.images?.map(formatImageUrl) || [],
+        images: formatImageList(data.images),
       };
     }
     throw new Error('Real API required for worker operations.');
@@ -93,7 +93,7 @@ export const workerService = {
         const data = response.data;
         return {
           ...data,
-          images: data.images?.map(formatImageUrl) || [],
+          images: formatImageList(data.images),
         };
       }
 
@@ -106,7 +106,7 @@ export const workerService = {
       const data = response.data;
       return {
         ...data,
-        images: data.images?.map(formatImageUrl) || [],
+        images: formatImageList(data.images),
       };
     }
 
@@ -118,7 +118,7 @@ export const workerService = {
       const response = await apiClient.get<IssueDto[]>('/worker/history');
       return response.data.map((h) => ({
         ...h,
-        images: h.images?.map(formatImageUrl) || [],
+        images: formatImageList(h.images),
       }));
     }
     return [];

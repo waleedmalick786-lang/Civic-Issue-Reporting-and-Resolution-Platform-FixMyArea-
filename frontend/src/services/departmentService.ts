@@ -1,7 +1,7 @@
 import { apiClient, IS_DEMO_MODE } from './api';
 import { Department, IssuePriority } from '@/types';
 import { MOCK_DEPARTMENTS } from '@/mock-data';
-import { IssueDto, formatImageUrl } from './issueService';
+import { IssueDto, formatImageList } from './issueService';
 
 export interface ApproveIssueInput {
   priority?: IssuePriority;
@@ -63,7 +63,7 @@ export const departmentService = {
       const response = await apiClient.get<IssueDto[]>('/department/incoming-issues');
       return response.data.map((i) => ({
         ...i,
-        images: i.images?.map(formatImageUrl) || [],
+        images: formatImageList(i.images),
       }));
     }
     return [];
@@ -75,7 +75,7 @@ export const departmentService = {
       const data = response.data;
       return {
         ...data,
-        images: data.images?.map(formatImageUrl) || [],
+        images: formatImageList(data.images),
       };
     }
 
@@ -88,7 +88,7 @@ export const departmentService = {
       const data = response.data;
       return {
         ...data,
-        images: data.images?.map(formatImageUrl) || [],
+        images: formatImageList(data.images),
       };
     }
 
@@ -101,7 +101,7 @@ export const departmentService = {
       const data = response.data;
       return {
         ...data,
-        images: data.images?.map(formatImageUrl) || [],
+        images: formatImageList(data.images),
       };
     }
 

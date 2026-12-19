@@ -102,6 +102,7 @@ export default function ProfileSettingsPage() {
   }
 
   const displayName = name || currentUser?.name || 'User';
+  const resolvedAvatar = formatImageUrl(avatarUrl);
   const initials = displayName
     .split(' ')
     .filter(Boolean)
@@ -130,9 +131,9 @@ export default function ProfileSettingsPage() {
       <div className="bg-white p-6 md:p-8 rounded-3xl border border-slate-200/80 shadow-xs space-y-6">
         {/* User Badge */}
         <div className="flex items-center gap-4 pb-6 border-b border-slate-100">
-          {avatarUrl ? (
+          {resolvedAvatar ? (
             <img
-              src={formatImageUrl(avatarUrl)}
+              src={resolvedAvatar}
               alt={displayName}
               className="w-16 h-16 rounded-full object-cover border-2 border-teal-500 shadow-sm"
             />
