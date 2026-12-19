@@ -2,16 +2,20 @@
 
 import React, { useEffect, useState } from 'react';
 import { DashboardAreaChart, DashboardBarChart, DashboardPieChart } from '@/components/charts/DashboardCharts';
+import { useAuth } from '@/context/AuthContext';
 import { dashboardService, AdminDashboardData } from '@/services/dashboardService';
+import { buildAdminAnalyticsPdfBlob, triggerPdfDownload } from '@/utils/pdfExport';
 import { Button } from '@/components/forms/FormControls';
 import { LoadingSpinner } from '@/components/common/EmptyState';
 import { useToast } from '@/context/ToastContext';
 import { Download } from 'lucide-react';
 
 export default function AnalyticsReportsPage() {
+  const { currentUser } = useAuth();
   const { showToast } = useToast();
   const [data, setData] = useState<AdminDashboardData | null>(null);
   const [loading, setLoading] = useState(true);
+  const [exporting, setExporting] = useState(false);
 
   useEffect(() => {
     async function loadAnalytics() {
@@ -29,7 +33,25 @@ export default function AnalyticsReportsPage() {
   }, [showToast]);
 
   const handleExport = () => {
-    showToast('Analytics summary report exported.', 'success');
+    if (!data) {
+      showToast('Analytics data is not loaded yet.', 'error');
+      return;
+    }
+
+    setExporting(true);
+    try {
+      const dateSlug = new Date().toISOString().split('T')[0];
+      const blob = buildAdminAnalyticsPdfBlob(data, {
+        adminName: currentUser?.name || 'SuperAdmin',
+        generatedAt: new Date(),
+      });
+      triggerPdfDownload(blob, `fixmyarea-system-analytics-${dateSlug}.pdf`);
+      showToast('Analytics summary report exported.', 'success');
+    } catch (err: any) {
+      showToast(err?.message || 'Failed to generate analytics PDF report.', 'error');
+    } finally {
+      setExporting(false);
+    }
   };
 
   if (loading) {
@@ -49,7 +71,7 @@ export default function AnalyticsReportsPage() {
           <p className="text-sm text-[#A0A5AE]">Comprehensive municipal data analytics and resolution performance metrics.</p>
         </div>
 
-        <Button onClick={handleExport} variant="primary" icon={<Download className="w-4 h-4" />}>
+        <Button onClick={handleExport} isLoading={exporting} variant="primary" icon={<Download className="w-4 h-4" />}>
           Export Summary Report
         </Button>
       </div>
