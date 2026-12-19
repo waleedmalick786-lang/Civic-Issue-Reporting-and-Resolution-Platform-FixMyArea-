@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using FixMyArea.Api.Data;
 using FixMyArea.Api.DTOs.Assignments;
@@ -6,21 +7,25 @@ using FixMyArea.Api.Enums;
 using FixMyArea.Api.Interfaces;
 using FixMyArea.Api.Models.Assignment;
 using FixMyArea.Api.Models.Issue;
+using FixMyArea.Api.Models.User;
 
 namespace FixMyArea.Api.Services;
 
 public class WorkerWorkflowService : IWorkerWorkflowService
 {
     private readonly ApplicationDbContext _context;
+    private readonly UserManager<ApplicationUser> _userManager;
     private readonly IFileStorageService _fileStorageService;
     private readonly INotificationService _notificationService;
 
     public WorkerWorkflowService(
         ApplicationDbContext context,
+        UserManager<ApplicationUser> userManager,
         IFileStorageService fileStorageService,
         INotificationService notificationService)
     {
         _context = context;
+        _userManager = userManager;
         _fileStorageService = fileStorageService;
         _notificationService = notificationService;
     }
@@ -43,20 +48,25 @@ public class WorkerWorkflowService : IWorkerWorkflowService
 
     public async Task<IssueDto> UpdateTaskProgressAsync(Guid issueId, string workerUserId, bool isSuperAdmin, UpdateTaskProgressDto dto)
     {
-        var worker = await _context.Users.FindAsync(workerUserId);
-        if (worker == null)
-        {
-            throw new KeyNotFoundException("Field worker account not found.");
-        }
-
+        var worker = await GetActiveAuthorizedWorkerAsync(workerUserId, isSuperAdmin);
         var issue = await GetWorkerIssueEntityAsync(issueId);
 
-        // Security check: Verify task is assigned to worker
-        ValidateWorkerTaskAccess(workerUserId, issue, isSuperAdmin);
+        // Security check: Verify task is assigned to active worker in matching department
+        ValidateWorkerTaskAccess(worker, issue, isSuperAdmin);
+
+        if (issue.Status == IssueStatus.Resolved || issue.Status == IssueStatus.Closed || issue.Status == IssueStatus.Rejected)
+        {
+            throw new InvalidOperationException($"Cannot update progress for a complaint that is already '{issue.Status}'.");
+        }
 
         if (dto.Status == IssueStatus.Resolved)
         {
             throw new InvalidOperationException("To mark a task as Resolved, evidence proof photos must be submitted via /api/issues/{id}/evidence.");
+        }
+
+        if (dto.Status == IssueStatus.Closed || dto.Status == IssueStatus.Rejected || dto.Status == IssueStatus.Pending || dto.Status == IssueStatus.UnderReview)
+        {
+            throw new InvalidOperationException($"Workers cannot transition task progress directly to '{dto.Status}'.");
         }
 
         issue.Status = dto.Status;
@@ -98,15 +108,15 @@ public class WorkerWorkflowService : IWorkerWorkflowService
 
     public async Task<IssueDto> SubmitTaskEvidenceAsync(Guid issueId, string workerUserId, bool isSuperAdmin, SubmitTaskEvidenceDto dto)
     {
-        var worker = await _context.Users.FindAsync(workerUserId);
-        if (worker == null)
-        {
-            throw new KeyNotFoundException("Field worker account not found.");
-        }
-
+        var worker = await GetActiveAuthorizedWorkerAsync(workerUserId, isSuperAdmin);
         var issue = await GetWorkerIssueEntityAsync(issueId);
 
-        ValidateWorkerTaskAccess(workerUserId, issue, isSuperAdmin);
+        ValidateWorkerTaskAccess(worker, issue, isSuperAdmin);
+
+        if (issue.Status == IssueStatus.Rejected || issue.Status == IssueStatus.Closed)
+        {
+            throw new InvalidOperationException($"Cannot submit completion evidence for a task with status '{issue.Status}'.");
+        }
 
         if (string.IsNullOrWhiteSpace(dto.Notes))
         {
@@ -171,7 +181,24 @@ public class WorkerWorkflowService : IWorkerWorkflowService
         issue.ResolvedAt = DateTime.UtcNow;
         issue.UpdatedAt = DateTime.UtcNow;
 
-        worker.WorkerStatus = WorkerStatus.Available;
+        // Only mark worker Available when no other active (Assigned or InProgress) tasks remain
+        var targetWorkerId = issue.AssignedWorkerId ?? worker.Id;
+        var hasOtherActiveTasks = await _context.Issues
+            .AsNoTracking()
+            .AnyAsync(i => i.Id != issue.Id &&
+                           i.AssignedWorkerId == targetWorkerId &&
+                           (i.Status == IssueStatus.Assigned || i.Status == IssueStatus.InProgress));
+
+        var assignedWorkerEntity = string.Equals(targetWorkerId, worker.Id, StringComparison.Ordinal)
+            ? worker
+            : await _context.Users.FindAsync(targetWorkerId);
+
+        if (assignedWorkerEntity != null)
+        {
+            assignedWorkerEntity.WorkerStatus = hasOtherActiveTasks
+                ? WorkerStatus.OnTask
+                : WorkerStatus.Available;
+        }
 
         _context.IssueStatusHistories.Add(new IssueStatusHistory
         {
@@ -252,7 +279,28 @@ public class WorkerWorkflowService : IWorkerWorkflowService
         return issue;
     }
 
-    private static void ValidateWorkerTaskAccess(string workerUserId, Issue issue, bool isSuperAdmin)
+    private async Task<ApplicationUser> GetActiveAuthorizedWorkerAsync(string workerUserId, bool isSuperAdmin)
+    {
+        var worker = await _context.Users.FindAsync(workerUserId);
+        if (worker == null)
+        {
+            throw new KeyNotFoundException("Field worker account not found.");
+        }
+
+        if (!worker.IsActive)
+        {
+            throw new UnauthorizedAccessException("Account is suspended or inactive.");
+        }
+
+        if (!isSuperAdmin && !await _userManager.IsInRoleAsync(worker, "FieldWorker"))
+        {
+            throw new UnauthorizedAccessException("User is not authorized as a FieldWorker.");
+        }
+
+        return worker;
+    }
+
+    private static void ValidateWorkerTaskAccess(ApplicationUser worker, Issue issue, bool isSuperAdmin)
     {
         if (isSuperAdmin) return;
 
@@ -261,14 +309,14 @@ public class WorkerWorkflowService : IWorkerWorkflowService
             throw new InvalidOperationException("Task is not assigned to any field worker.");
         }
 
-        if (issue.AssignedWorkerId != workerUserId)
+        if (!string.Equals(issue.AssignedWorkerId, worker.Id, StringComparison.Ordinal))
         {
             throw new UnauthorizedAccessException("You are not authorized to update a task assigned to another worker.");
         }
 
-        if (issue.Status == IssueStatus.Rejected || issue.Status == IssueStatus.Closed)
+        if (issue.DepartmentId.HasValue && worker.DepartmentId != issue.DepartmentId)
         {
-            throw new InvalidOperationException($"Cannot update progress on task with status '{issue.Status}'.");
+            throw new UnauthorizedAccessException("You are not authorized to update tasks outside your assigned department.");
         }
     }
 
