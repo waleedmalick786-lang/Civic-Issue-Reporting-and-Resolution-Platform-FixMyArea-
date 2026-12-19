@@ -1,18 +1,25 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { issueService, IssueDto } from '@/services/issueService';
 import { departmentService } from '@/services/departmentService';
 import { PriorityBadge, StatusBadge } from '@/components/common/StatusBadge';
 import { DataTable } from '@/components/tables/DataTable';
 import { LoadingSpinner, EmptyState } from '@/components/common/EmptyState';
 import { useToast } from '@/context/ToastContext';
-import { IssuePriority } from '@/types';
+import { IssuePriority, IssueStatus } from '@/types';
+import { Filter } from 'lucide-react';
 
 export default function PriorityManagementPage() {
   const { showToast } = useToast();
   const [issues, setIssues] = useState<IssueDto[]>([]);
   const [loading, setLoading] = useState(true);
+  const [statusFilter, setStatusFilter] = useState<IssueStatus | ''>('');
+
+  const filteredIssues = useMemo(
+    () => (statusFilter ? issues.filter((i) => i.status === statusFilter) : issues),
+    [issues, statusFilter]
+  );
 
   useEffect(() => {
     async function loadIssues() {
@@ -108,10 +115,43 @@ export default function PriorityManagementPage() {
         </div>
       </div>
 
-      {issues.length === 0 ? (
-        <EmptyState title="No Complaints Available" description="Submitted complaints will appear here for SLA priority management." />
+      {/* Status Filter Bar */}
+      <div className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-xs flex flex-wrap items-center justify-between gap-4">
+        <div className="flex flex-wrap items-center gap-3">
+          <span className="flex items-center gap-2 text-xs font-bold text-slate-600">
+            <Filter className="w-4 h-4 text-teal-700" /> Filter by Status:
+          </span>
+          <select
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value as IssueStatus | '')}
+            aria-label="Filter complaints by status"
+            className="h-10 px-3.5 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 bg-white"
+          >
+            <option value="">All Statuses</option>
+            <option value="Pending">Pending</option>
+            <option value="UnderReview">Under Review</option>
+            <option value="Assigned">Worker Assigned</option>
+            <option value="InProgress">In Progress</option>
+            <option value="Resolved">Resolved</option>
+            <option value="Rejected">Rejected</option>
+          </select>
+        </div>
+        <span className="text-xs font-medium text-slate-500">
+          Showing {filteredIssues.length} of {issues.length} complaints
+        </span>
+      </div>
+
+      {filteredIssues.length === 0 ? (
+        <EmptyState
+          title="No Matching Complaints"
+          description={
+            statusFilter
+              ? 'No complaints match the selected status filter.'
+              : 'Submitted complaints will appear here for SLA priority management.'
+          }
+        />
       ) : (
-        <DataTable columns={columns} data={issues} keyExtractor={(i) => i.id} />
+        <DataTable columns={columns} data={filteredIssues} keyExtractor={(i) => i.id} />
       )}
     </div>
   );
