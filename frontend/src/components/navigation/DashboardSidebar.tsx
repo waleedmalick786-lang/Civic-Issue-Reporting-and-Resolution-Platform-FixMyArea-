@@ -30,6 +30,7 @@ import {
   Camera,
   History,
   LogOut,
+  HardHat,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 
@@ -68,6 +69,7 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({ role, isMobi
           { href: '/admin/citizens', label: 'Manage Citizens', icon: Users },
           { href: '/admin/departments', label: 'Manage Departments', icon: Building2 },
           { href: '/admin/officers', label: 'Manage Officers', icon: UserCheck },
+          { href: '/admin/workers', label: 'Manage Workers', icon: HardHat },
           { href: '/admin/categories', label: 'Manage Categories', icon: FolderTree },
           { href: '/admin/complaints', label: 'All Complaints', icon: FileText },
           { href: '/admin/priorities', label: 'Priority Management', icon: AlertOctagon },
