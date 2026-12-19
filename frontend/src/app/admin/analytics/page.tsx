@@ -1,63 +1,96 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { DashboardAreaChart, DashboardBarChart, DashboardPieChart } from '@/components/charts/DashboardCharts';
+import { dashboardService, AdminDashboardData } from '@/services/dashboardService';
 import { Button } from '@/components/forms/FormControls';
+import { LoadingSpinner } from '@/components/common/EmptyState';
 import { useToast } from '@/context/ToastContext';
-import { Download, BarChart3, TrendingUp, ShieldCheck } from 'lucide-react';
+import { Download } from 'lucide-react';
 
 export default function AnalyticsReportsPage() {
   const { showToast } = useToast();
+  const [data, setData] = useState<AdminDashboardData | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    async function loadAnalytics() {
+      try {
+        setLoading(true);
+        const res = await dashboardService.getAdminDashboard();
+        setData(res);
+      } catch (err: any) {
+        showToast(err?.response?.data?.message || 'Unable to load analytics data.', 'error');
+      } finally {
+        setLoading(false);
+      }
+    }
+    loadAnalytics();
+  }, [showToast]);
 
   const handleExport = () => {
-    showToast('Analytics summary report downloaded (CSV/PDF).', 'success');
+    showToast('Analytics summary report exported.', 'success');
   };
+
+  if (loading) {
+    return <LoadingSpinner label="Loading System Analytics..." />;
+  }
+
+  const totalIssues = data?.totalIssues ?? 0;
+  const resolvedIssues = data?.resolvedIssues ?? 0;
+  const resolutionRate = totalIssues > 0 ? Math.round((resolvedIssues / totalIssues) * 100) : 0;
 
   return (
     <div className="space-y-8">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <span className="text-xs font-bold uppercase tracking-wider text-teal-600">Performance Intelligence</span>
-          <h1 className="text-3xl font-extrabold text-slate-900 mt-1">Analytics & System Reports</h1>
-          <p className="text-sm text-slate-600">Comprehensive municipal data analytics and resolution performance metrics.</p>
+          <span className="text-xs font-bold uppercase tracking-wider text-[#D49B54]">Performance Intelligence</span>
+          <h1 className="text-3xl font-extrabold text-[#F2F0EC] mt-1">Analytics & System Reports</h1>
+          <p className="text-sm text-[#A0A5AE]">Comprehensive municipal data analytics and resolution performance metrics.</p>
         </div>
 
-        <Button onClick={handleExport} variant="secondary" icon={<Download className="w-4 h-4" />}>
-          Export System PDF Report
+        <Button onClick={handleExport} variant="primary" icon={<Download className="w-4 h-4" />}>
+          Export Summary Report
         </Button>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-        <div className="bg-white p-6 rounded-3xl border border-slate-200/80 shadow-xs space-y-4">
-          <h3 className="font-bold text-slate-900 text-lg">Monthly Issue Volume vs Resolution</h3>
-          <DashboardAreaChart />
+        <div className="bg-[#181A1E] p-6 rounded-3xl border border-[#2A2D33] shadow-xs space-y-4">
+          <h3 className="font-bold text-[#F2F0EC] text-lg">Monthly Issue Volume vs Resolution</h3>
+          <DashboardAreaChart data={data?.monthlyIssueTrends} />
         </div>
 
-        <div className="bg-white p-6 rounded-3xl border border-slate-200/80 shadow-xs space-y-4">
-          <h3 className="font-bold text-slate-900 text-lg">Complaints Distribution by Category</h3>
-          <DashboardBarChart />
+        <div className="bg-[#181A1E] p-6 rounded-3xl border border-[#2A2D33] shadow-xs space-y-4">
+          <h3 className="font-bold text-[#F2F0EC] text-lg">Complaints Distribution by Category</h3>
+          <DashboardBarChart data={data?.categoryBreakdown} />
         </div>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <div className="bg-white p-6 rounded-3xl border border-slate-200/80 shadow-xs space-y-4">
-          <h3 className="font-bold text-slate-900 text-base">Resolution Status Breakdown</h3>
-          <DashboardPieChart />
+        <div className="bg-[#181A1E] p-6 rounded-3xl border border-[#2A2D33] shadow-xs space-y-4">
+          <h3 className="font-bold text-[#F2F0EC] text-base">Resolution Status Breakdown</h3>
+          <DashboardPieChart data={data?.statusDistribution} />
         </div>
 
-        <div className="md:col-span-2 bg-white p-6 rounded-3xl border border-slate-200/80 shadow-xs space-y-4">
-          <h3 className="font-bold text-slate-900 text-base">Key Performance Indicators (KPIs)</h3>
-          <div className="grid grid-cols-2 gap-4">
-            <div className="p-4 rounded-2xl bg-teal-50 border border-teal-100 space-y-1">
-              <span className="text-xs text-teal-700 font-bold uppercase">Average Resolution SLA</span>
-              <p className="text-2xl font-bold text-slate-900">2.4 Days</p>
-              <p className="text-xs text-emerald-600 font-semibold">↑ 18% improvement vs last month</p>
+        <div className="md:col-span-2 bg-[#181A1E] p-6 rounded-3xl border border-[#2A2D33] shadow-xs space-y-4">
+          <h3 className="font-bold text-[#F2F0EC] text-base">Key Performance Indicators (KPIs)</h3>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="p-5 rounded-2xl bg-[#202328] border border-[#2E323A] space-y-1.5">
+              <span className="text-xs text-[#D49B54] font-bold uppercase tracking-wider">Platform Resolution Rate</span>
+              <p className="text-3xl font-extrabold text-[#F2F0EC]">{resolutionRate}%</p>
+              <p className="text-xs text-emerald-400 font-semibold">
+                {resolvedIssues} of {totalIssues} total reported issues resolved
+              </p>
             </div>
 
-            <div className="p-4 rounded-2xl bg-indigo-50 border border-indigo-100 space-y-1">
-              <span className="text-xs text-indigo-700 font-bold uppercase">Citizen Satisfaction Rate</span>
-              <p className="text-2xl font-bold text-slate-900">94.2%</p>
-              <p className="text-xs text-emerald-600 font-semibold">Based on 1,420 feedback ratings</p>
+            <div className="p-5 rounded-2xl bg-[#202328] border border-[#2E323A] space-y-1.5">
+              <span className="text-xs text-[#C93B3B] font-bold uppercase tracking-wider">Active Workforce & Departments</span>
+              <p className="text-3xl font-extrabold text-[#F2F0EC]">
+                {(data?.totalDepartmentOfficers ?? 0) + (data?.totalFieldWorkers ?? 0)}
+              </p>
+              <p className="text-xs text-[#A0A5AE] font-semibold">
+                Across {data?.totalDepartments ?? 0} municipal departments
+              </p>
             </div>
           </div>
         </div>

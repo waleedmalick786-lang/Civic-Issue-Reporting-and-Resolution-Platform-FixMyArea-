@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { Issue } from '@/types';
 import { StatusBadge, PriorityBadge } from '../common/StatusBadge';
@@ -22,6 +22,11 @@ export const IssueCard: React.FC<IssueCardProps> = ({ issue, detailHref, onUpvot
   const [upvotes, setUpvotes] = useState(issue.upvotesCount);
   const [hasUpvoted, setHasUpvoted] = useState(issue.hasUpvoted);
   const [voting, setVoting] = useState(false);
+
+  useEffect(() => {
+    setUpvotes(issue.upvotesCount);
+    setHasUpvoted(issue.hasUpvoted);
+  }, [issue.upvotesCount, issue.hasUpvoted]);
 
   const handleUpvote = async (e: React.MouseEvent) => {
     e.preventDefault();

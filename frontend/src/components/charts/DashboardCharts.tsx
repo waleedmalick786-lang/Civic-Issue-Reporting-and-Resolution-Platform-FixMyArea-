@@ -36,21 +36,21 @@ export const DashboardAreaChart: React.FC<{ data?: MonthlyTrend[] }> = ({ data }
         <AreaChart data={chartData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
           <defs>
             <linearGradient id="colorReported" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="5%" stopColor="#0F172A" stopOpacity={0.8} />
-              <stop offset="95%" stopColor="#0F172A" stopOpacity={0} />
+              <stop offset="5%" stopColor="#D98A3C" stopOpacity={0.7} />
+              <stop offset="95%" stopColor="#D98A3C" stopOpacity={0.05} />
             </linearGradient>
             <linearGradient id="colorResolved" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="5%" stopColor="#64748B" stopOpacity={0.8} />
-              <stop offset="95%" stopColor="#64748B" stopOpacity={0} />
+              <stop offset="5%" stopColor="#10B981" stopOpacity={0.6} />
+              <stop offset="95%" stopColor="#10B981" stopOpacity={0.05} />
             </linearGradient>
           </defs>
-          <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E2E8F0" />
-          <XAxis dataKey="month" tick={{ fontSize: 12, fill: '#64748B' }} />
-          <YAxis tick={{ fontSize: 12, fill: '#64748B' }} />
-          <Tooltip contentStyle={{ borderRadius: '12px', border: '1px solid #E2E8F0', boxShadow: '0 4px 12px rgba(0,0,0,0.05)' }} />
-          <Legend wrapperStyle={{ fontSize: '12px' }} />
-          <Area type="monotone" dataKey="reported" name="Reported Issues" stroke="#0F172A" fillOpacity={1} fill="url(#colorReported)" strokeWidth={2} />
-          <Area type="monotone" dataKey="resolved" name="Resolved Issues" stroke="#64748B" fillOpacity={1} fill="url(#colorResolved)" strokeWidth={2} />
+          <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#2A2D33" />
+          <XAxis dataKey="month" tick={{ fontSize: 12, fill: '#A0A5AE' }} />
+          <YAxis tick={{ fontSize: 12, fill: '#A0A5AE' }} />
+          <Tooltip contentStyle={{ backgroundColor: '#181A1E', borderRadius: '12px', border: '1px solid #2A2D33', color: '#F2F0EC' }} />
+          <Legend wrapperStyle={{ fontSize: '12px', color: '#C2C6CE' }} />
+          <Area type="monotone" dataKey="reported" name="Reported Issues" stroke="#D98A3C" fillOpacity={1} fill="url(#colorReported)" strokeWidth={2} />
+          <Area type="monotone" dataKey="resolved" name="Resolved Issues" stroke="#10B981" fillOpacity={1} fill="url(#colorResolved)" strokeWidth={2} />
         </AreaChart>
       </ResponsiveContainer>
     </div>
@@ -74,18 +74,18 @@ export const DashboardBarChart: React.FC<{ data?: CategoryStat[] }> = ({ data })
     <div className="w-full h-72">
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={chartData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-          <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E2E8F0" />
-          <XAxis dataKey="name" tick={{ fontSize: 11, fill: '#64748B' }} interval={0} />
-          <YAxis tick={{ fontSize: 12, fill: '#64748B' }} />
-          <Tooltip contentStyle={{ borderRadius: '12px', border: '1px solid #E2E8F0' }} />
-          <Bar dataKey="count" name="Complaints" fill="#334155" radius={[8, 8, 0, 0]} />
+          <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#2A2D33" />
+          <XAxis dataKey="name" tick={{ fontSize: 11, fill: '#A0A5AE' }} interval={0} />
+          <YAxis tick={{ fontSize: 12, fill: '#A0A5AE' }} />
+          <Tooltip contentStyle={{ backgroundColor: '#181A1E', borderRadius: '12px', border: '1px solid #2A2D33', color: '#F2F0EC' }} />
+          <Bar dataKey="count" name="Complaints" fill="#D98A3C" radius={[8, 8, 0, 0]} />
         </BarChart>
       </ResponsiveContainer>
     </div>
   );
 };
 
-const defaultStatusColors = ['#94A3B8', '#475569', '#0F172A', '#E2E8F0', '#DC2626', '#10B981'];
+const defaultStatusColors = ['#D98A3C', '#C93B3B', '#10B981', '#6366F1', '#94A3B8', '#F59E0B'];
 
 export const DashboardPieChart: React.FC<{ data?: CategoryStat[] }> = ({ data }) => {
   const chartData = data && data.length > 0
@@ -114,8 +114,8 @@ export const DashboardPieChart: React.FC<{ data?: CategoryStat[] }> = ({ data })
               <Cell key={`cell-${index}`} fill={defaultStatusColors[index % defaultStatusColors.length]} />
             ))}
           </Pie>
-          <Tooltip contentStyle={{ borderRadius: '12px', border: '1px solid #E2E8F0' }} />
-          <Legend wrapperStyle={{ fontSize: '12px' }} />
+          <Tooltip contentStyle={{ backgroundColor: '#181A1E', borderRadius: '12px', border: '1px solid #2A2D33', color: '#F2F0EC' }} />
+          <Legend wrapperStyle={{ fontSize: '12px', color: '#C2C6CE' }} />
         </PieChart>
       </ResponsiveContainer>
     </div>

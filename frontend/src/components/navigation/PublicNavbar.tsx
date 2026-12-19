@@ -55,7 +55,7 @@ export const PublicNavbar: React.FC = () => {
                   key={link.href}
                   href={link.href}
                   className={`text-sm font-semibold transition-colors ${
-                    active ? 'text-slate-900 font-bold border-b-2 border-slate-900 pb-1' : 'text-slate-600 hover:text-slate-900'
+                    active ? 'text-[#D98A3C] font-bold border-b-2 border-[#D98A3C] pb-1' : 'text-[#A0A5AE] hover:text-[#F2F0EC]'
                   }`}
                 >
                   {link.label}
@@ -71,7 +71,7 @@ export const PublicNavbar: React.FC = () => {
                 {role === 'Citizen' && (
                   <Link
                     href="/citizen/report-issue"
-                    className="inline-flex items-center gap-2 h-10 px-4 rounded-xl bg-slate-900 text-white font-semibold text-sm hover:bg-slate-800 transition-colors shadow-xs"
+                    className="inline-flex items-center gap-2 h-10 px-4 rounded-xl bg-[#D98A3C] text-[#141517] font-bold text-sm hover:bg-[#E0913E] transition-all shadow-xs"
                   >
                     <PlusCircle className="w-4 h-4" />
                     Report Issue
@@ -104,9 +104,9 @@ export const PublicNavbar: React.FC = () => {
                 </Link>
                 <Link
                   href="/register"
-                  className="inline-flex items-center gap-2 h-10 px-4 rounded-xl bg-slate-900 text-white font-semibold text-sm hover:bg-slate-800 transition-colors shadow-xs"
+                  className="inline-flex items-center gap-2 h-10 px-4 rounded-xl bg-[#D98A3C] text-[#141517] font-bold text-sm hover:bg-[#E0913E] transition-all shadow-xs"
                 >
-                  <UserPlus className="w-4 h-4 text-slate-300" />
+                  <UserPlus className="w-4 h-4" />
                   Register
                 </Link>
               </div>

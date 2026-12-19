@@ -23,8 +23,8 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
           <input
             id={inputId}
             ref={ref}
-            className={`w-full h-11 ${icon ? 'pl-10' : 'px-3.5'} ${rightElement ? 'pr-10' : 'pr-3.5'} rounded-xl border border-slate-200 bg-white text-slate-900 placeholder:text-slate-400 text-sm focus:outline-hidden focus:border-teal-700 focus:ring-2 focus:ring-teal-700/15 transition-all ${
-              error ? 'border-rose-400 focus:border-rose-500 focus:ring-rose-500/15' : ''
+            className={`w-full h-11 ${icon ? 'pl-10' : 'px-3.5'} ${rightElement ? 'pr-10' : 'pr-3.5'} rounded-xl border border-[#2D3138] bg-[#131518] text-[#F2F0EC] placeholder:text-[#747A84] text-sm focus:outline-hidden focus:border-[#D98A3C] focus:ring-2 focus:ring-[#D98A3C]/20 transition-all ${
+              error ? 'border-[#C93B3B] focus:border-[#C93B3B] focus:ring-[#C93B3B]/20' : ''
             } ${className}`}
             {...props}
           />
@@ -112,11 +112,11 @@ export const Button: React.FC<ButtonProps> = ({
   const baseClasses = 'inline-flex items-center justify-center font-semibold rounded-xl transition-all duration-150 active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed shadow-2xs';
 
   const variantClasses = {
-    primary: 'bg-slate-900 hover:bg-slate-800 text-white shadow-slate-900/10 border border-slate-800',
-    secondary: 'bg-slate-800 hover:bg-slate-700 text-white shadow-slate-800/10',
-    outline: 'border border-slate-300 bg-white text-slate-800 hover:bg-slate-50',
-    danger: 'bg-rose-700 hover:bg-rose-800 text-white',
-    ghost: 'text-slate-700 hover:bg-slate-100 shadow-none',
+    primary: 'bg-[#D98A3C] hover:bg-[#E0913E] text-[#141517] font-bold shadow-md shadow-black/25 border border-[#E0913E]/40',
+    secondary: 'bg-[#22252A] hover:bg-[#2C3037] text-[#F2F0EC] border border-[#343840]',
+    outline: 'border border-[#343840] bg-[#181A1E] text-[#E2DFD9] hover:bg-[#22252A] hover:border-[#D98A3C]/50',
+    danger: 'bg-[#C93B3B] hover:bg-[#DC2626] text-white border border-[#EF4444]/30',
+    ghost: 'text-[#C2C6CE] hover:bg-[#202328] shadow-none',
   }[variant];
 
   const sizeClasses = {

@@ -25,75 +25,86 @@ export default function LandingPage() {
   return (
     <div className="space-y-20 pb-16">
       {/* HERO SECTION */}
-      <section className="relative overflow-hidden bg-slate-900 text-white pt-16 pb-24 px-4 sm:px-6 lg:px-8 border-b border-slate-800">
+      <section className="relative overflow-hidden bg-[#111316] text-[#F2F0EC] pt-16 pb-24 px-4 sm:px-6 lg:px-8 border-b border-[#262930]">
+        {/* Subtle Warm Amber & Crimson Ambient Glow */}
+        <div className="pointer-events-none absolute -top-24 -left-24 w-96 h-96 rounded-full bg-[#C93B3B]/10 blur-3xl" />
+        <div className="pointer-events-none absolute -bottom-24 right-0 w-[28rem] h-[28rem] rounded-full bg-[#D98A3C]/10 blur-3xl" />
+
         <div className="max-w-7xl mx-auto relative z-10 grid grid-cols-1 lg:grid-cols-2 gap-12 items-center">
           <div className="space-y-6 text-center lg:text-left">
-            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-slate-800 border border-slate-700 text-slate-300 text-xs font-semibold uppercase tracking-wider">
-              <Zap className="w-3.5 h-3.5 text-slate-300" /> Smart Civic Management
+            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#1C1F24] border border-[#2E323A] text-[#D49B54] text-xs font-semibold uppercase tracking-wider animate-pop-up">
+              <span className="w-2 h-2 rounded-full bg-[#C93B3B] animate-pulse" />
+              <Zap className="w-3.5 h-3.5 text-[#D98A3C]" /> Smart Civic Management
             </div>
 
-            <h1 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight leading-tight">
-              Make Your <span className="text-slate-400">Neighborhood</span> Better.
+            <h1 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight leading-tight animate-pop-up-1">
+              Make Your <span className="text-[#D98A3C]">Neighborhood</span>{' '}
+              <span className="underline decoration-[#C93B3B]/70 decoration-4 underline-offset-8">Better.</span>
             </h1>
 
-            <p className="text-lg text-slate-300 max-w-xl mx-auto lg:mx-0 leading-relaxed font-normal">
+            <p className="text-lg text-[#A0A5AE] max-w-xl mx-auto lg:mx-0 leading-relaxed font-normal animate-pop-up-2">
               FixMyArea bridges citizens and municipal authorities. Report civic issues with map coordinates, track live resolution status, and build stronger communities.
             </p>
 
-            <div className="pt-4 flex flex-col sm:flex-row items-center justify-center lg:justify-start gap-4">
+            <div className="pt-4 flex flex-col sm:flex-row items-center justify-center lg:justify-start gap-4 animate-pop-up-3">
               <Link
                 href="/citizen/report-issue"
-                className="w-full sm:w-auto h-13 px-8 rounded-2xl bg-white hover:bg-slate-100 text-slate-900 font-bold text-base flex items-center justify-center gap-2.5 shadow-lg transition-all hover:-translate-y-0.5"
+                className="w-full sm:w-auto h-13 px-8 rounded-2xl bg-[#D98A3C] hover:bg-[#E0913E] text-[#141517] font-bold text-base flex items-center justify-center gap-2.5 shadow-lg shadow-black/30 transition-all hover:-translate-y-0.5 hover:scale-[1.02]"
               >
-                <PlusCircle className="w-5 h-5 text-slate-900" />
+                <PlusCircle className="w-5 h-5 text-[#141517]" />
                 Report an Issue
               </Link>
               <Link
                 href="/issues"
-                className="w-full sm:w-auto h-13 px-8 rounded-2xl border border-slate-700 hover:border-slate-500 bg-slate-800 text-white font-bold text-base flex items-center justify-center gap-2 transition-all"
+                className="w-full sm:w-auto h-13 px-8 rounded-2xl border border-[#32363E] hover:border-[#D98A3C]/60 bg-[#1B1E23] text-[#F2F0EC] font-bold text-base flex items-center justify-center gap-2 transition-all hover:-translate-y-0.5"
               >
                 Explore Public Issues
-                <ArrowRight className="w-4 h-4" />
+                <ArrowRight className="w-4 h-4 text-[#D98A3C]" />
               </Link>
             </div>
 
             {/* Quick Metrics Counter */}
-            <div className="pt-8 border-t border-slate-800 grid grid-cols-3 gap-4 text-center lg:text-left">
+            <div className="pt-8 border-t border-[#262930] grid grid-cols-3 gap-4 text-center lg:text-left animate-pop-up-3">
               <div>
-                <p className="text-2xl font-bold text-white">{issues.length}</p>
-                <p className="text-xs text-slate-400">Reported Issues</p>
+                <p className="text-2xl font-bold text-[#F2F0EC]">{issues.length}</p>
+                <p className="text-xs text-[#8A909A]">Reported Issues</p>
               </div>
               <div>
-                <p className="text-2xl font-bold text-teal-400">{activeCount}</p>
-                <p className="text-xs text-slate-400">Active In Progress</p>
+                <p className="text-2xl font-bold text-[#D98A3C]">{activeCount}</p>
+                <p className="text-xs text-[#8A909A]">Active In Progress</p>
               </div>
               <div>
-                <p className="text-2xl font-bold text-emerald-400">{resolvedCount}</p>
-                <p className="text-xs text-slate-400">Issues Resolved</p>
+                <p className="text-2xl font-bold text-[#C93B3B]">{resolvedCount}</p>
+                <p className="text-xs text-[#8A909A]">Issues Resolved</p>
               </div>
             </div>
           </div>
 
           {/* Hero Visual Card */}
-          <div className="relative mx-auto lg:mx-0 w-full max-w-md lg:max-w-none">
-            <div className="bg-slate-800 rounded-3xl p-6 border border-slate-700 shadow-2xl relative z-10">
-              <div className="flex items-center justify-between pb-4 border-b border-slate-700 mb-4">
-                <div className="flex items-center gap-3">
-                  <div className="w-3 h-3 rounded-full bg-slate-600" />
-                  <div className="w-3 h-3 rounded-full bg-slate-500" />
-                  <div className="w-3 h-3 rounded-full bg-slate-400" />
+          <div className="relative mx-auto lg:mx-0 w-full max-w-md lg:max-w-none animate-pop-up-2">
+            <div className="bg-[#181A1E] rounded-3xl p-6 border border-[#2C3038] shadow-2xl relative z-10 hover:border-[#D98A3C]/40 transition-colors">
+              <div className="flex items-center justify-between pb-4 border-b border-[#262930] mb-4">
+                <div className="flex items-center gap-2">
+                  <div className="w-3 h-3 rounded-full bg-[#C93B3B]" />
+                  <div className="w-3 h-3 rounded-full bg-[#D98A3C]" />
+                  <div className="w-3 h-3 rounded-full bg-[#4B5563]" />
                 </div>
-                <span className="text-xs text-slate-300 font-mono font-semibold">LIVE MONITORING</span>
+                <span className="inline-flex items-center gap-2 text-xs text-[#D49B54] font-mono font-semibold">
+                  <span className="w-2 h-2 rounded-full bg-[#C93B3B] animate-ping" />
+                  LIVE MONITORING
+                </span>
               </div>
-              <div className="h-72 rounded-2xl overflow-hidden relative border border-slate-700">
+              <div className="h-72 rounded-2xl overflow-hidden relative border border-[#2C3038]">
                 <LeafletMap issues={issues} height="100%" />
               </div>
-              <div className="mt-4 p-3 bg-slate-900 rounded-xl border border-slate-700 flex items-center justify-between text-xs text-slate-300">
+              <div className="mt-4 p-3 bg-[#121417] rounded-xl border border-[#262930] flex items-center justify-between text-xs text-[#B0B5BE]">
                 <span className="flex items-center gap-2">
-                  <MapPin className="w-4 h-4 text-slate-400" />
+                  <MapPin className="w-4 h-4 text-[#D98A3C]" />
                   <span>Central Ward Active Cluster</span>
                 </span>
-                <span className="font-bold text-slate-200">{issues.length} Active Issues</span>
+                <span className="font-bold text-[#F2F0EC] px-2.5 py-0.5 rounded-full bg-[#C93B3B]/20 border border-[#C93B3B]/40">
+                  {issues.length} Active Issues
+                </span>
               </div>
             </div>
           </div>
@@ -102,44 +113,44 @@ export default function LandingPage() {
 
       {/* HOW IT WORKS */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="text-center max-w-2xl mx-auto mb-16">
-          <span className="text-xs font-bold uppercase tracking-wider text-slate-500">Simple 3-Step Process</span>
-          <h2 className="text-3xl font-extrabold text-slate-900 mt-2">How FixMyArea Works</h2>
-          <p className="text-sm text-slate-600 mt-3">
+        <div className="text-center max-w-2xl mx-auto mb-16 animate-pop-up">
+          <span className="text-xs font-bold uppercase tracking-wider text-[#D49B54]">Simple 3-Step Process</span>
+          <h2 className="text-3xl font-extrabold text-[#F2F0EC] mt-2">How FixMyArea Works</h2>
+          <p className="text-sm text-[#A0A5AE] mt-3">
             From reporting a problem to verifying evidence of resolution, transparent civic management in three steps.
           </p>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-          <div className="bg-white p-8 rounded-3xl border border-slate-200/90 shadow-xs hover:shadow-md transition-all text-center">
-            <div className="w-16 h-16 rounded-2xl bg-slate-100 text-slate-800 flex items-center justify-center mx-auto mb-6 border border-slate-200">
+          <div className="bg-[#181A1E] p-8 rounded-3xl border border-[#2A2D33] shadow-xs hover:shadow-xl hover:-translate-y-1.5 hover:border-[#D98A3C]/50 transition-all duration-300 text-center animate-pop-up-1">
+            <div className="w-16 h-16 rounded-2xl bg-[#202328] text-[#D98A3C] flex items-center justify-center mx-auto mb-6 border border-[#2E323A]">
               <PlusCircle className="w-8 h-8" />
             </div>
-            <span className="text-xs font-bold text-slate-500 uppercase">Step 1</span>
-            <h3 className="text-xl font-bold text-slate-900 mt-1 mb-3">Report the Issue</h3>
-            <p className="text-sm text-slate-600 leading-relaxed">
+            <span className="text-xs font-bold text-[#D49B54] uppercase">Step 1</span>
+            <h3 className="text-xl font-bold text-[#F2F0EC] mt-1 mb-3">Report the Issue</h3>
+            <p className="text-sm text-[#A0A5AE] leading-relaxed">
               Snap a photo, pick your exact map location, and select a category. Submissions take less than 60 seconds.
             </p>
           </div>
 
-          <div className="bg-white p-8 rounded-3xl border border-slate-200/90 shadow-xs hover:shadow-md transition-all text-center">
-            <div className="w-16 h-16 rounded-2xl bg-slate-100 text-slate-800 flex items-center justify-center mx-auto mb-6 border border-slate-200">
+          <div className="bg-[#181A1E] p-8 rounded-3xl border border-[#2A2D33] shadow-xs hover:shadow-xl hover:-translate-y-1.5 hover:border-[#C93B3B]/50 transition-all duration-300 text-center animate-pop-up-2">
+            <div className="w-16 h-16 rounded-2xl bg-[#202328] text-[#C93B3B] flex items-center justify-center mx-auto mb-6 border border-[#2E323A]">
               <Activity className="w-8 h-8" />
             </div>
-            <span className="text-xs font-bold text-slate-500 uppercase">Step 2</span>
-            <h3 className="text-xl font-bold text-slate-900 mt-1 mb-3">Track Progress</h3>
-            <p className="text-sm text-slate-600 leading-relaxed">
+            <span className="text-xs font-bold text-[#C93B3B] uppercase">Step 2</span>
+            <h3 className="text-xl font-bold text-[#F2F0EC] mt-1 mb-3">Track Progress</h3>
+            <p className="text-sm text-[#A0A5AE] leading-relaxed">
               Departments review complaints, assign field workers, and update real-time progress timelines.
             </p>
           </div>
 
-          <div className="bg-white p-8 rounded-3xl border border-slate-200/90 shadow-xs hover:shadow-md transition-all text-center">
-            <div className="w-16 h-16 rounded-2xl bg-slate-100 text-slate-800 flex items-center justify-center mx-auto mb-6 border border-slate-200">
+          <div className="bg-[#181A1E] p-8 rounded-3xl border border-[#2A2D33] shadow-xs hover:shadow-xl hover:-translate-y-1.5 hover:border-[#D98A3C]/50 transition-all duration-300 text-center animate-pop-up-3">
+            <div className="w-16 h-16 rounded-2xl bg-[#202328] text-[#D98A3C] flex items-center justify-center mx-auto mb-6 border border-[#2E323A]">
               <CheckCircle2 className="w-8 h-8" />
             </div>
-            <span className="text-xs font-bold text-slate-500 uppercase">Step 3</span>
-            <h3 className="text-xl font-bold text-slate-900 mt-1 mb-3">Verified Resolution</h3>
-            <p className="text-sm text-slate-600 leading-relaxed">
+            <span className="text-xs font-bold text-[#D49B54] uppercase">Step 3</span>
+            <h3 className="text-xl font-bold text-[#F2F0EC] mt-1 mb-3">Verified Resolution</h3>
+            <p className="text-sm text-[#A0A5AE] leading-relaxed">
               Field workers upload before-and-after photo evidence. Citizens confirm resolution and provide feedback.
             </p>
           </div>
@@ -150,26 +161,27 @@ export default function LandingPage() {
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex flex-col md:flex-row md:items-end justify-between mb-10">
           <div>
-            <span className="text-xs font-bold uppercase tracking-wider text-slate-500">Categories</span>
-            <h2 className="text-3xl font-extrabold text-slate-900 mt-1">What You Can Report</h2>
+            <span className="text-xs font-bold uppercase tracking-wider text-[#D49B54]">Categories</span>
+            <h2 className="text-3xl font-extrabold text-[#F2F0EC] mt-1">What You Can Report</h2>
           </div>
-          <Link href="/issues" className="text-sm font-bold text-slate-900 hover:underline mt-4 md:mt-0 flex items-center gap-1">
+          <Link href="/issues" className="text-sm font-bold text-[#D98A3C] hover:underline mt-4 md:mt-0 flex items-center gap-1">
             Browse all categories <ArrowRight className="w-4 h-4" />
           </Link>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-          {ISSUE_CATEGORIES.map((cat) => (
+          {ISSUE_CATEGORIES.map((cat, idx) => (
             <div
               key={cat.id}
-              className="bg-white p-6 rounded-2xl border border-slate-200/90 shadow-xs hover:shadow-md transition-all flex items-start gap-4 group cursor-pointer"
+              className="bg-[#181A1E] p-6 rounded-2xl border border-[#2A2D33] shadow-xs hover:shadow-lg hover:-translate-y-1 hover:border-[#D98A3C]/50 transition-all duration-200 flex items-start gap-4 group cursor-pointer animate-pop-up"
+              style={{ animationDelay: `${idx * 60}ms` }}
             >
-              <div className="w-12 h-12 rounded-xl bg-slate-100 border border-slate-200 flex items-center justify-center text-slate-800 group-hover:bg-slate-900 group-hover:text-white transition-colors shrink-0">
+              <div className="w-12 h-12 rounded-xl bg-[#202328] border border-[#2E323A] flex items-center justify-center text-[#D98A3C] group-hover:bg-[#D98A3C] group-hover:text-[#141517] transition-colors shrink-0">
                 <FileCheck className="w-6 h-6" />
               </div>
               <div>
-                <h3 className="font-bold text-slate-900 text-base group-hover:text-slate-700 transition-colors">{cat.name}</h3>
-                <p className="text-xs text-slate-500 mt-1 leading-relaxed">{cat.description}</p>
+                <h3 className="font-bold text-[#F2F0EC] text-base group-hover:text-[#D98A3C] transition-colors">{cat.name}</h3>
+                <p className="text-xs text-[#8A909A] mt-1 leading-relaxed">{cat.description}</p>
               </div>
             </div>
           ))}
@@ -180,33 +192,36 @@ export default function LandingPage() {
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex flex-col md:flex-row md:items-end justify-between mb-10">
           <div>
-            <span className="text-xs font-bold uppercase tracking-wider text-slate-500">Community Activity</span>
-            <h2 className="text-3xl font-extrabold text-slate-900 mt-1">Recently Reported Issues</h2>
+            <span className="text-xs font-bold uppercase tracking-wider text-[#D49B54]">Community Activity</span>
+            <h2 className="text-3xl font-extrabold text-[#F2F0EC] mt-1">Recently Reported Issues</h2>
           </div>
-          <Link href="/issues" className="text-sm font-bold text-slate-900 hover:underline mt-4 md:mt-0 flex items-center gap-1">
+          <Link href="/issues" className="text-sm font-bold text-[#D98A3C] hover:underline mt-4 md:mt-0 flex items-center gap-1">
             View all public issues <ArrowRight className="w-4 h-4" />
           </Link>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           {latestIssues.map((issue) => (
-            <IssueCard key={issue.id} issue={issue} />
+            <div key={issue.id} className="animate-pop-up">
+              <IssueCard issue={issue} />
+            </div>
           ))}
         </div>
       </section>
 
       {/* CTA BANNER */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="bg-slate-900 rounded-3xl p-10 md:p-14 text-white shadow-xl flex flex-col md:flex-row items-center justify-between gap-8 border border-slate-800">
-          <div className="space-y-3 max-w-xl text-center md:text-left">
+        <div className="relative overflow-hidden bg-[#181A1E] rounded-3xl p-10 md:p-14 text-[#F2F0EC] shadow-xl flex flex-col md:flex-row items-center justify-between gap-8 border border-[#2C3038] animate-pop-up">
+          <div className="pointer-events-none absolute -right-16 -top-16 w-64 h-64 rounded-full bg-[#C93B3B]/10 blur-3xl" />
+          <div className="space-y-3 max-w-xl text-center md:text-left relative z-10">
             <h2 className="text-3xl font-bold tracking-tight">Spotted a problem in your neighborhood?</h2>
-            <p className="text-slate-300 text-sm leading-relaxed">
+            <p className="text-[#A0A5AE] text-sm leading-relaxed">
               Don&apos;t wait for someone else to act. Report potholes, streetlights, or sanitation issues today and track progress live.
             </p>
           </div>
           <Link
             href="/citizen/report-issue"
-            className="h-14 px-8 rounded-2xl bg-white hover:bg-slate-100 text-slate-900 font-bold text-base flex items-center justify-center gap-2 shadow-lg transition-transform hover:scale-105 shrink-0"
+            className="relative z-10 h-14 px-8 rounded-2xl bg-[#D98A3C] hover:bg-[#E0913E] text-[#141517] font-bold text-base flex items-center justify-center gap-2 shadow-lg transition-transform hover:scale-105 shrink-0"
           >
             <PlusCircle className="w-5 h-5" />
             Report Issue Now

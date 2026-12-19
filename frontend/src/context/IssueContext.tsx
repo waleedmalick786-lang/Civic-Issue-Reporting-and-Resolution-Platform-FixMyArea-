@@ -36,25 +36,26 @@ const STORAGE_KEY = 'fixmyarea_demo_issues_v3';
 const IssueContext = createContext<IssueContextType | undefined>(undefined);
 
 export const IssueProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
-  // Lazy initial state avoids set-state-in-effect issues
-  const [issues, setIssues] = useState<Issue[]>(() => {
+  const [issues, setIssues] = useState<Issue[]>(MOCK_ISSUES);
+  const [isHydrated, setIsHydrated] = useState<boolean>(false);
+
+  // Hydrate from localStorage after mount to avoid SSR hydration mismatch
+  useEffect(() => {
     if (typeof window !== 'undefined') {
       try {
         const saved = localStorage.getItem(STORAGE_KEY);
         if (saved) {
           const parsed = JSON.parse(saved);
           if (Array.isArray(parsed) && parsed.length > 0) {
-            return parsed;
+            setIssues(parsed);
           }
         }
       } catch {
         // Fallback
       }
+      setIsHydrated(true);
     }
-    return MOCK_ISSUES;
-  });
-
-  const [isHydrated] = useState<boolean>(() => typeof window !== 'undefined');
+  }, []);
 
   // Sync state changes to localStorage
   useEffect(() => {

@@ -27,7 +27,7 @@ export default function AboutPage() {
         </div>
 
         <div className="bg-white p-8 rounded-3xl border border-slate-200/80 shadow-xs space-y-4">
-          <div className="w-12 h-12 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center">
+          <div className="w-12 h-12 rounded-2xl bg-[#202328] text-[#D98A3C] border border-[#2E323A] flex items-center justify-center">
             <Award className="w-6 h-6" />
           </div>
           <h2 className="text-2xl font-bold text-slate-900">Our Vision</h2>
@@ -46,22 +46,22 @@ export default function AboutPage() {
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
           <div className="p-5 rounded-2xl bg-navy-800 border border-navy-700 space-y-2">
-            <CheckCircle2 className="w-6 h-6 text-teal-400" />
+            <CheckCircle2 className="w-6 h-6 text-[#D98A3C]" />
             <h3 className="font-bold text-base">Full Transparency</h3>
             <p className="text-xs text-slate-300">Real-time status updates and evidence proof for every reported issue.</p>
           </div>
           <div className="p-5 rounded-2xl bg-navy-800 border border-navy-700 space-y-2">
-            <Users className="w-6 h-6 text-teal-400" />
+            <Users className="w-6 h-6 text-[#D98A3C]" />
             <h3 className="font-bold text-base">Citizen Empowerment</h3>
             <p className="text-xs text-slate-300">Giving every resident a voice in community infrastructure upkeep.</p>
           </div>
           <div className="p-5 rounded-2xl bg-navy-800 border border-navy-700 space-y-2">
-            <HeartHandshake className="w-6 h-6 text-teal-400" />
+            <HeartHandshake className="w-6 h-6 text-[#D98A3C]" />
             <h3 className="font-bold text-base">Field Accountability</h3>
             <p className="text-xs text-slate-300">Worker assignment and before-and-after photo verification.</p>
           </div>
           <div className="p-5 rounded-2xl bg-navy-800 border border-navy-700 space-y-2">
-            <ShieldAlert className="w-6 h-6 text-teal-400" />
+            <ShieldAlert className="w-6 h-6 text-[#D98A3C]" />
             <h3 className="font-bold text-base">Data Integrity</h3>
             <p className="text-xs text-slate-300">Precise location tags and spam detection for reliable records.</p>
           </div>

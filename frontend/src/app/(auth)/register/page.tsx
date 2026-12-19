@@ -40,11 +40,23 @@ export default function RegisterPage() {
     setLoading(true);
 
     try {
-      const user = await registerCitizen(data.name, data.email, data.password, data.phone);
+      const user = await registerCitizen(
+        data.name.trim(),
+        data.email.trim(),
+        data.password,
+        data.phone?.trim() ? data.phone.trim() : undefined
+      );
       showToast(`Account created for ${user.name}! Welcome to FixMyArea.`, 'success');
       router.push('/citizen/dashboard');
     } catch (err: any) {
-      const errorMsg = err.response?.data?.message || 'Registration failed. Email address may already be in use.';
+      const validationErrors = err.response?.data?.errors;
+      const firstValidationMsg = validationErrors
+        ? (Object.values(validationErrors).flat()[0] as string)
+        : null;
+      const errorMsg =
+        err.response?.data?.message ||
+        firstValidationMsg ||
+        'Registration failed. Please check your details and try again.';
       showToast(errorMsg, 'error');
     } finally {
       setLoading(false);
