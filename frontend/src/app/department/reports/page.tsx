@@ -2,17 +2,21 @@
 
 import React, { useEffect, useState } from 'react';
 import { DashboardAreaChart } from '@/components/charts/DashboardCharts';
+import { useAuth } from '@/context/AuthContext';
 import { dashboardService, OfficerDashboardData } from '@/services/dashboardService';
+import { buildDepartmentReportPdfBlob, triggerPdfDownload } from '@/utils/pdfExport';
 import { Button } from '@/components/forms/FormControls';
 import { LoadingSpinner, EmptyState } from '@/components/common/EmptyState';
 import { useToast } from '@/context/ToastContext';
 import { Download } from 'lucide-react';
 
 export default function DepartmentReportsPage() {
+  const { currentUser } = useAuth();
   const { showToast } = useToast();
   const [data, setData] = useState<OfficerDashboardData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [exporting, setExporting] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -38,7 +42,28 @@ export default function DepartmentReportsPage() {
   }, [showToast]);
 
   const handleDownload = () => {
-    showToast('Departmental monthly report exported.', 'success');
+    if (!data) {
+      showToast('Department report data is not loaded yet.', 'error');
+      return;
+    }
+
+    setExporting(true);
+    try {
+      const deptName = currentUser?.departmentName || 'Department';
+      const safeDeptSlug = deptName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+      const dateSlug = new Date().toISOString().split('T')[0];
+      const blob = buildDepartmentReportPdfBlob(data, {
+        departmentName: deptName,
+        officerName: currentUser?.name || 'Department Officer',
+        generatedAt: new Date(),
+      });
+      triggerPdfDownload(blob, `fixmyarea-${safeDeptSlug}-report-${dateSlug}.pdf`);
+      showToast('Departmental monthly report exported.', 'success');
+    } catch (err: any) {
+      showToast(err?.message || 'Failed to generate PDF report.', 'error');
+    } finally {
+      setExporting(false);
+    }
   };
 
   if (loading) {
@@ -65,7 +90,7 @@ export default function DepartmentReportsPage() {
           <p className="text-sm text-slate-600">Analytics, resolution volume, and SLA compliance metrics.</p>
         </div>
 
-        <Button onClick={handleDownload} variant="secondary" icon={<Download className="w-4 h-4" />}>
+        <Button onClick={handleDownload} isLoading={exporting} variant="secondary" icon={<Download className="w-4 h-4" />}>
           Export PDF Report
         </Button>
       </div>
