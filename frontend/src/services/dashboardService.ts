@@ -17,6 +17,9 @@ export interface OfficerDashboardData {
   resolvedIssues: number;
   assignedTasks: number;
   activeWorkers: number;
+  averageResolutionDays?: number | null;
+  slaCompliancePercentage?: number;
+  monthlyIssueTrends?: MonthlyTrend[];
   recentDepartmentIssues: Issue[];
 }
 

@@ -11,5 +11,8 @@ public class OfficerDashboardDto
     public int ResolvedIssues { get; set; }
     public int AssignedTasks { get; set; }
     public int ActiveWorkers { get; set; }
+    public double? AverageResolutionDays { get; set; }
+    public int SlaCompliancePercentage { get; set; }
+    public List<MonthlyTrendDto> MonthlyIssueTrends { get; set; } = new();
     public List<IssueDto> RecentDepartmentIssues { get; set; } = new();
 }

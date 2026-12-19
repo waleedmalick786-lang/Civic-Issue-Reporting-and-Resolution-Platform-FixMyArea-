@@ -1,17 +1,60 @@
 'use client';
 
-import React from 'react';
-import { DashboardAreaChart, DashboardBarChart } from '@/components/charts/DashboardCharts';
+import React, { useEffect, useState } from 'react';
+import { DashboardAreaChart } from '@/components/charts/DashboardCharts';
+import { dashboardService, OfficerDashboardData } from '@/services/dashboardService';
 import { Button } from '@/components/forms/FormControls';
+import { LoadingSpinner, EmptyState } from '@/components/common/EmptyState';
 import { useToast } from '@/context/ToastContext';
-import { Download, Building2, CheckCircle2, Clock } from 'lucide-react';
+import { Download } from 'lucide-react';
 
 export default function DepartmentReportsPage() {
   const { showToast } = useToast();
+  const [data, setData] = useState<OfficerDashboardData | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    async function loadReports() {
+      try {
+        setLoading(true);
+        setError(null);
+        const res = await dashboardService.getOfficerDashboard();
+        if (active) setData(res);
+      } catch (err: any) {
+        if (!active) return;
+        const msg = err?.response?.data?.message || 'Unable to load department performance reports.';
+        setError(msg);
+        showToast(msg, 'error');
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+    loadReports();
+    return () => {
+      active = false;
+    };
+  }, [showToast]);
 
   const handleDownload = () => {
-    showToast('Departmental monthly report downloaded.', 'success');
+    showToast('Departmental monthly report exported.', 'success');
   };
+
+  if (loading) {
+    return <LoadingSpinner label="Loading Department Performance Reports..." />;
+  }
+
+  if (error || !data) {
+    return (
+      <EmptyState
+        title="Unable to Load Reports"
+        description={error || 'Department metrics could not be retrieved.'}
+      />
+    );
+  }
+
+  const activeWorkersCount = data.activeWorkers ?? 0;
 
   return (
     <div className="space-y-8">
@@ -29,27 +72,35 @@ export default function DepartmentReportsPage() {
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
         <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs space-y-1">
-          <span className="text-xs font-bold text-slate-500 uppercase">Monthly Complaints Handled</span>
-          <p className="text-3xl font-extrabold text-slate-900">420</p>
-          <span className="text-xs text-emerald-600 font-semibold">92% Resolved within SLA</span>
+          <span className="text-xs font-bold text-slate-500 uppercase">Department Complaints</span>
+          <p className="text-3xl font-extrabold text-slate-900">{data.totalDepartmentIssues}</p>
+          <span className="text-xs text-emerald-600 font-semibold">
+            {data.resolvedIssues} resolved ({data.slaCompliancePercentage ?? 0}% within 3-day SLA)
+          </span>
         </div>
 
         <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs space-y-1">
-          <span className="text-xs font-bold text-slate-500 uppercase">Avg Response Time</span>
-          <p className="text-3xl font-extrabold text-teal-600">1.8 Days</p>
-          <span className="text-xs text-slate-500">Target: &lt; 3.0 Days</span>
+          <span className="text-xs font-bold text-slate-500 uppercase">Avg Resolution Time</span>
+          <p className="text-3xl font-extrabold text-teal-600">
+            {data.averageResolutionDays != null ? `${data.averageResolutionDays.toFixed(1)} Days` : 'N/A'}
+          </p>
+          <span className="text-xs text-slate-500">
+            {data.resolvedIssues > 0 ? 'Target: < 3.0 Days' : 'No resolved issues yet'}
+          </span>
         </div>
 
         <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs space-y-1">
           <span className="text-xs font-bold text-slate-500 uppercase">Active Field Workers</span>
-          <p className="text-3xl font-extrabold text-navy-900">18 Workers</p>
-          <span className="text-xs text-slate-500">Fully allocated</span>
+          <p className="text-3xl font-extrabold text-navy-900">
+            {activeWorkersCount} {activeWorkersCount === 1 ? 'Worker' : 'Workers'}
+          </p>
+          <span className="text-xs text-slate-500">{data.assignedTasks} assigned tasks</span>
         </div>
       </div>
 
       <div className="bg-white p-6 rounded-3xl border border-slate-200/80 shadow-xs space-y-4">
         <h3 className="font-bold text-slate-900 text-lg">Department Resolution Velocity</h3>
-        <DashboardAreaChart />
+        <DashboardAreaChart data={data.monthlyIssueTrends} />
       </div>
     </div>
   );

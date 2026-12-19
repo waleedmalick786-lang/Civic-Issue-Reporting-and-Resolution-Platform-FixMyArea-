@@ -102,6 +102,25 @@ public class DashboardService : IDashboardService
             .Take(5)
             .ToListAsync();
 
+        var resolvedTimes = await baseQuery
+            .Where(i => i.ResolvedAt.HasValue)
+            .Select(i => new { i.CreatedAt, ResolvedAt = i.ResolvedAt!.Value })
+            .ToListAsync();
+
+        double? avgResolutionDays = null;
+        int slaCompliancePct = 0;
+        if (resolvedTimes.Count > 0)
+        {
+            var durations = resolvedTimes.Select(x => Math.Max(0, (x.ResolvedAt - x.CreatedAt).TotalDays)).ToList();
+            avgResolutionDays = Math.Round(durations.Average(), 1);
+            var withinSla = durations.Count(d => d <= 3.0);
+            slaCompliancePct = (int)Math.Round(withinSla * 100.0 / resolvedTimes.Count);
+        }
+
+        var monthlyTrends = deptId.HasValue
+            ? await Get12MonthTrendsAsync(deptId.Value)
+            : new List<MonthlyTrendDto>();
+
         return new OfficerDashboardDto
         {
             TotalDepartmentIssues = total,
@@ -111,6 +130,9 @@ public class DashboardService : IDashboardService
             ResolvedIssues = resolved,
             AssignedTasks = assigned,
             ActiveWorkers = activeWorkersCount,
+            AverageResolutionDays = avgResolutionDays,
+            SlaCompliancePercentage = slaCompliancePct,
+            MonthlyIssueTrends = monthlyTrends,
             RecentDepartmentIssues = recentDepartmentEntities.Select(i => MapToIssueDto(i, officerUserId)).ToList()
         };
     }
@@ -209,16 +231,28 @@ public class DashboardService : IDashboardService
         };
     }
 
-    private async Task<List<MonthlyTrendDto>> Get12MonthTrendsAsync()
+    private async Task<List<MonthlyTrendDto>> Get12MonthTrendsAsync(int? departmentId = null)
     {
         var result = new List<MonthlyTrendDto>();
         var now = DateTime.UtcNow;
 
         var twelveMonthsAgo = new DateTime(now.Year, now.Month, 1).AddMonths(-11);
 
-        var reportedData = await _context.Issues
+        var reportedQuery = _context.Issues
             .AsNoTracking()
-            .Where(i => i.CreatedAt >= twelveMonthsAgo)
+            .Where(i => i.CreatedAt >= twelveMonthsAgo);
+
+        var resolvedQuery = _context.Issues
+            .AsNoTracking()
+            .Where(i => i.ResolvedAt.HasValue && i.ResolvedAt.Value >= twelveMonthsAgo);
+
+        if (departmentId.HasValue)
+        {
+            reportedQuery = reportedQuery.Where(i => i.DepartmentId == departmentId.Value);
+            resolvedQuery = resolvedQuery.Where(i => i.DepartmentId == departmentId.Value);
+        }
+
+        var reportedData = await reportedQuery
             .GroupBy(i => new { i.CreatedAt.Year, i.CreatedAt.Month })
             .Select(g => new
             {
@@ -228,9 +262,7 @@ public class DashboardService : IDashboardService
             })
             .ToListAsync();
 
-        var resolvedData = await _context.Issues
-            .AsNoTracking()
-            .Where(i => i.ResolvedAt.HasValue && i.ResolvedAt.Value >= twelveMonthsAgo)
+        var resolvedData = await resolvedQuery
             .GroupBy(i => new { i.ResolvedAt!.Value.Year, i.ResolvedAt.Value.Month })
             .Select(g => new
             {
