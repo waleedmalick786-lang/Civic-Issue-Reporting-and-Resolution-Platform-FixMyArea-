@@ -1,6 +1,7 @@
 'use client';
 
 import React, { ReactNode, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { X, AlertTriangle } from 'lucide-react';
 
 interface ModalProps {
@@ -21,7 +22,7 @@ export const Modal: React.FC<ModalProps> = ({ isOpen, onClose, title, children, 
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, onClose]);
 
-  if (!isOpen) return null;
+  if (!isOpen || typeof document === 'undefined') return null;
 
   const maxWidthClasses = {
     sm: 'max-w-sm',
@@ -30,9 +31,9 @@ export const Modal: React.FC<ModalProps> = ({ isOpen, onClose, title, children, 
     xl: 'max-w-xl',
   }[maxWidth];
 
-  return (
+  return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs animate-fade-in"
+      className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/70 backdrop-blur-xs animate-fade-in"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -40,20 +41,21 @@ export const Modal: React.FC<ModalProps> = ({ isOpen, onClose, title, children, 
       aria-modal="true"
       aria-label={title}
     >
-      <div className={`bg-white rounded-2xl shadow-xl border border-slate-200/80 w-full ${maxWidthClasses} overflow-hidden animate-scale-in`}>
-        <div className="flex items-center justify-between p-5 border-b border-slate-100">
-          <h3 className="font-semibold text-lg text-slate-900">{title}</h3>
+      <div className={`bg-[#181A1E] rounded-2xl shadow-2xl border border-[#2E323A] w-full ${maxWidthClasses} overflow-hidden animate-scale-in`}>
+        <div className="flex items-center justify-between p-5 border-b border-[#262930]">
+          <h3 className="font-semibold text-lg text-[#F2F0EC]">{title}</h3>
           <button
             onClick={onClose}
             aria-label="Close modal"
-            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors"
+            className="p-1.5 rounded-lg text-[#8A909A] hover:text-[#F2F0EC] hover:bg-[#262A31] transition-colors"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
         <div className="p-6 max-h-[85vh] overflow-y-auto">{children}</div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };
 
