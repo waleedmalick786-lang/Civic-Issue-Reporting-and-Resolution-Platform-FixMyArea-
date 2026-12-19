@@ -6,6 +6,7 @@ import { issueService } from '@/services/issueService';
 import { categoryService } from '@/services/categoryService';
 import { IssueCard } from '@/components/issues/IssueCard';
 import { LeafletMap } from '@/components/maps/LeafletMap';
+import { RainOverlay } from '@/components/common/RainOverlay';
 import { Issue, IssueCategory } from '@/types';
 import {
   ArrowRight,
@@ -61,6 +62,7 @@ export default function LandingPage() {
     <div className="space-y-20 pb-16">
       {/* HERO SECTION */}
       <section className="relative overflow-hidden bg-[#111316]/75 backdrop-blur-[1.5px] text-[#F2F0EC] pt-16 pb-24 px-4 sm:px-6 lg:px-8 border-b border-[#262930]">
+        <RainOverlay density="normal" />
         {/* Subtle Warm Amber & Crimson Ambient Glow */}
         <div className="pointer-events-none absolute -top-24 -left-24 w-96 h-96 rounded-full bg-[#C93B3B]/10 blur-3xl" />
         <div className="pointer-events-none absolute -bottom-24 right-0 w-[28rem] h-[28rem] rounded-full bg-[#D98A3C]/10 blur-3xl" />
@@ -268,6 +270,7 @@ export default function LandingPage() {
       {/* CTA BANNER */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="relative overflow-hidden bg-[#181A1E] rounded-3xl p-10 md:p-14 text-[#F2F0EC] shadow-xl flex flex-col md:flex-row items-center justify-between gap-8 border border-[#2C3038] animate-pop-up">
+          <RainOverlay density="soft" />
           <div className="pointer-events-none absolute -right-16 -top-16 w-64 h-64 rounded-full bg-[#C93B3B]/10 blur-3xl" />
           <div className="space-y-3 max-w-xl text-center md:text-left relative z-10">
             <h2 className="text-3xl font-bold tracking-tight">Spotted a problem in your neighborhood?</h2>
