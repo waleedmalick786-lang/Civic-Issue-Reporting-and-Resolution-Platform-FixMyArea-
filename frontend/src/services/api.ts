@@ -1,6 +1,15 @@
 import axios from 'axios';
 
-export const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5193/api';
+const rawApiUrl = process.env.NEXT_PUBLIC_API_URL?.trim();
+
+if (!rawApiUrl && process.env.NODE_ENV === 'production') {
+  throw new Error(
+    'Configuration error: NEXT_PUBLIC_API_URL is required in production builds and runtime.'
+  );
+}
+
+export const API_BASE_URL = (rawApiUrl || 'http://localhost:5193/api').replace(/\/+$/, '');
+export const API_ORIGIN = API_BASE_URL.replace(/\/api\/?$/, '');
 
 // Explicit Demo Mode flag (true if NEXT_PUBLIC_DEMO_MODE is explicitly 'true')
 export const IS_DEMO_MODE = process.env.NEXT_PUBLIC_DEMO_MODE === 'true';

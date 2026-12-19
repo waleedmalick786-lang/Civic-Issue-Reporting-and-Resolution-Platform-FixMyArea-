@@ -45,7 +45,8 @@ public static class DbSeeder
         var adminPassword = Environment.GetEnvironmentVariable("SUPERADMIN_SEED_PASSWORD") 
             ?? configuration["SuperAdminSeed:Password"];
 
-        if (string.IsNullOrWhiteSpace(adminPassword))
+        if (string.IsNullOrWhiteSpace(adminPassword) ||
+            adminPassword.StartsWith("YOUR_", StringComparison.OrdinalIgnoreCase))
         {
             throw new InvalidOperationException("SuperAdmin seed password is not securely configured in Environment variables or User Secrets.");
         }

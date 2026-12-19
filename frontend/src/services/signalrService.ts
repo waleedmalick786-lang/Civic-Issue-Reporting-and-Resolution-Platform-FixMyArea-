@@ -1,7 +1,9 @@
 import * as signalR from '@microsoft/signalr';
 import { NotificationItem } from '@/types';
+import { API_ORIGIN } from './api';
 
-const HUB_URL = process.env.NEXT_PUBLIC_SIGNALR_HUB_URL || 'http://localhost:5193/hubs/notifications';
+const rawHubUrl = process.env.NEXT_PUBLIC_SIGNALR_HUB_URL?.trim();
+const HUB_URL = (rawHubUrl || `${API_ORIGIN}/hubs/notifications`).replace(/\/+$/, '');
 
 let hubConnection: signalR.HubConnection | null = null;
 

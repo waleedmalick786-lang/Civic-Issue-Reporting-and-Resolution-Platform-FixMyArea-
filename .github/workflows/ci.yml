@@ -57,6 +57,7 @@ jobs:
         working-directory: ./frontend
         env:
           NEXT_PUBLIC_API_URL: http://localhost:5193/api
+          NEXT_PUBLIC_SIGNALR_HUB_URL: http://localhost:5193/hubs/notifications
           NEXT_PUBLIC_DEMO_MODE: 'false'
 
   secret-scanning:

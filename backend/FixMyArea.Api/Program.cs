@@ -14,9 +14,88 @@ using FixMyArea.Api.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Register ApplicationDbContext with SQL Server
-var connectionString = builder.Configuration.GetConnectionString("DefaultConnection") 
-    ?? throw new InvalidOperationException("Connection string 'DefaultConnection' not found.");
+static string ResolveRequiredSecret(
+    IConfiguration configuration,
+    string envVarName,
+    string configKey,
+    string failureMessage)
+{
+    var value = Environment.GetEnvironmentVariable(envVarName);
+    if (string.IsNullOrWhiteSpace(value))
+    {
+        value = configuration[configKey];
+    }
+
+    if (string.IsNullOrWhiteSpace(value) ||
+        value.StartsWith("YOUR_", StringComparison.OrdinalIgnoreCase))
+    {
+        throw new InvalidOperationException(failureMessage);
+    }
+
+    return value;
+}
+
+static string[] ResolveCorsAllowedOrigins(IConfiguration configuration, IHostEnvironment environment)
+{
+    var origins = new List<string>();
+
+    var envOrigins = Environment.GetEnvironmentVariable("CORS_ALLOWED_ORIGINS");
+    if (!string.IsNullOrWhiteSpace(envOrigins))
+    {
+        origins.AddRange(envOrigins.Split(new[] { ',', ';' }, StringSplitOptions.RemoveEmptyEntries));
+    }
+
+    var frontendUrl = Environment.GetEnvironmentVariable("FRONTEND_URL") ?? configuration["FrontendUrl"];
+    if (!string.IsNullOrWhiteSpace(frontendUrl))
+    {
+        origins.Add(frontendUrl);
+    }
+
+    var configuredOrigins = configuration.GetSection("Cors:AllowedOrigins").Get<string[]>();
+    if (configuredOrigins != null && configuredOrigins.Length > 0)
+    {
+        origins.AddRange(configuredOrigins);
+    }
+
+    var normalizedOrigins = origins
+        .Select(o => o.Trim().TrimEnd('/'))
+        .Where(o => !string.IsNullOrWhiteSpace(o))
+        .Distinct(StringComparer.OrdinalIgnoreCase)
+        .ToArray();
+
+    if (normalizedOrigins.Length == 0)
+    {
+        if (environment.IsDevelopment())
+        {
+            return new[]
+            {
+                "http://localhost:3000",
+                "https://localhost:3000",
+                "http://localhost:3001",
+                "https://localhost:3001"
+            };
+        }
+
+        throw new InvalidOperationException(
+            "Startup failed: CORS allowed origins are not configured for production. Set 'CORS_ALLOWED_ORIGINS', 'FRONTEND_URL', or 'Cors:AllowedOrigins'.");
+    }
+
+    return normalizedOrigins;
+}
+
+// Resolve and validate SQL Server connection string from environment or configuration
+var connectionString = Environment.GetEnvironmentVariable("DATABASE_CONNECTION_STRING");
+if (string.IsNullOrWhiteSpace(connectionString))
+{
+    connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
+}
+
+if (string.IsNullOrWhiteSpace(connectionString) ||
+    connectionString.StartsWith("YOUR_", StringComparison.OrdinalIgnoreCase))
+{
+    throw new InvalidOperationException(
+        "Startup failed: Connection string 'ConnectionStrings:DefaultConnection' is not configured. Supply it via 'ConnectionStrings__DefaultConnection' or 'DATABASE_CONNECTION_STRING'.");
+}
 
 builder.Services.AddDbContext<ApplicationDbContext>(options =>
     options.UseSqlServer(connectionString));
@@ -34,24 +113,26 @@ builder.Services.AddIdentity<ApplicationUser, IdentityRole>(options =>
 .AddEntityFrameworkStores<ApplicationDbContext>()
 .AddDefaultTokenProviders();
 
-// Secure Secret Management: Fallback to local development secrets if environment variables / User Secrets are unconfigured
-var effectiveJwtSecret = Environment.GetEnvironmentVariable("JWT_SECRET") 
-    ?? builder.Configuration["JwtSettings:Secret"];
+// Secure Secret Management: Require JWT signing key and SuperAdmin seed password from env vars or User Secrets (never hardcode secrets)
+var effectiveJwtSecret = ResolveRequiredSecret(
+    builder.Configuration,
+    "JWT_SECRET",
+    "JwtSettings:Secret",
+    "Startup failed: JWT signing secret is missing or invalid. Configure 'JWT_SECRET' or 'JwtSettings__Secret' (User Secrets in Development).");
 
-if (string.IsNullOrWhiteSpace(effectiveJwtSecret) || effectiveJwtSecret.StartsWith("YOUR_SECURE_JWT_SECRET"))
+if (Encoding.UTF8.GetByteCount(effectiveJwtSecret) < 32)
 {
-    effectiveJwtSecret = "FixMyArea_Secret_Key_For_JWT_Authentication_2026_Secure_Token_Key_99!";
+    throw new InvalidOperationException(
+        "Startup failed: JWT signing secret must be at least 32 bytes long for HS256.");
 }
 
 builder.Configuration["JwtSettings:Secret"] = effectiveJwtSecret;
 
-var effectiveAdminPassword = Environment.GetEnvironmentVariable("SUPERADMIN_SEED_PASSWORD") 
-    ?? builder.Configuration["SuperAdminSeed:Password"];
-
-if (string.IsNullOrWhiteSpace(effectiveAdminPassword) || effectiveAdminPassword.StartsWith("YOUR_SUPERADMIN_SEED_PASSWORD"))
-{
-    effectiveAdminPassword = "SuperAdmin_V4_Rotated_Key_987621!";
-}
+var effectiveAdminPassword = ResolveRequiredSecret(
+    builder.Configuration,
+    "SUPERADMIN_SEED_PASSWORD",
+    "SuperAdminSeed:Password",
+    "Startup failed: SuperAdmin seed password is missing or invalid. Configure 'SUPERADMIN_SEED_PASSWORD' or 'SuperAdminSeed__Password' (User Secrets in Development).");
 
 builder.Configuration["SuperAdminSeed:Password"] = effectiveAdminPassword;
 
@@ -151,17 +232,14 @@ builder.Services.AddControllers()
 builder.Services.AddOpenApi();
 builder.Services.AddSignalR();
 
-// Configure CORS for Next.js Frontend Development
+// Configure CORS from environment / configuration (strict allowlist in Production; localhost preserved in Development)
+var corsAllowedOrigins = ResolveCorsAllowedOrigins(builder.Configuration, builder.Environment);
+
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("AllowNextJsFrontend", policy =>
     {
-        policy.WithOrigins(
-                "http://localhost:3000",
-                "https://localhost:3000",
-                "http://localhost:3001",
-                "https://localhost:3001"
-              )
+        policy.WithOrigins(corsAllowedOrigins)
               .AllowAnyHeader()
               .AllowAnyMethod()
               .AllowCredentials();
@@ -182,6 +260,10 @@ using (var scope = app.Services.CreateScope())
     {
         var logger = services.GetRequiredService<ILogger<Program>>();
         logger.LogError(ex, "An error occurred while seeding Identity roles.");
+        if (ex is InvalidOperationException || !app.Environment.IsDevelopment())
+        {
+            throw;
+        }
     }
 }
 

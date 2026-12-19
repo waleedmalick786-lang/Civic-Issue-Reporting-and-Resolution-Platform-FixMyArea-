@@ -1,4 +1,4 @@
-import { apiClient, IS_DEMO_MODE, API_BASE_URL } from './api';
+import { apiClient, IS_DEMO_MODE, API_ORIGIN } from './api';
 import { Issue, IssueStatus, IssuePriority, IssueEvidence } from '@/types';
 import { MOCK_ISSUES } from '@/mock-data';
 
@@ -23,8 +23,7 @@ export function formatImageUrl(path?: string): string {
   if (path.startsWith('http://') || path.startsWith('https://') || path.startsWith('data:')) {
     return path;
   }
-  const origin = API_BASE_URL.replace(/\/api\/?$/, '');
-  return `${origin}${path.startsWith('/') ? '' : '/'}${path}`;
+  return `${API_ORIGIN}${path.startsWith('/') ? '' : '/'}${path}`;
 }
 
 export const issueService = {
