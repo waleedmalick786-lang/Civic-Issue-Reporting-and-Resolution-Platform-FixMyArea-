@@ -140,6 +140,7 @@ builder.Services.AddScoped<IVoteService, VoteService>();
 builder.Services.AddScoped<IFeedbackService, FeedbackService>();
 builder.Services.AddScoped<INotificationService, NotificationService>();
 builder.Services.AddScoped<IDashboardService, DashboardService>();
+builder.Services.AddScoped<IAbuseReportService, AbuseReportService>();
 
 // Add Controllers, Native .NET 10 OpenAPI & SignalR
 builder.Services.AddControllers()
