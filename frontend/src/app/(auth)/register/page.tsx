@@ -10,7 +10,7 @@ import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/context/ToastContext';
 import { Input, Button } from '@/components/forms/FormControls';
 import { BrandLogo } from '@/components/common/BrandLogo';
-import { User, Mail, Phone, Lock, CheckCircle2 } from 'lucide-react';
+import { User, Mail, Phone, Lock, CheckCircle2, Eye, EyeOff } from 'lucide-react';
 
 const registerSchema = z.object({
   name: z.string().min(2, 'Name must be at least 2 characters'),
@@ -26,6 +26,7 @@ export default function RegisterPage() {
   const { registerCitizen } = useAuth();
   const { showToast } = useToast();
   const [loading, setLoading] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
 
   const {
     register,
@@ -87,11 +88,22 @@ export default function RegisterPage() {
 
         <Input
           label="Password *"
-          type="password"
+          type={showPassword ? 'text' : 'password'}
+          autoComplete="new-password"
           placeholder="Minimum 6 characters"
           {...register('password')}
           error={errors.password?.message}
           icon={<Lock className="w-4 h-4" />}
+          rightElement={
+            <button
+              type="button"
+              onClick={() => setShowPassword((prev) => !prev)}
+              className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
+              aria-label={showPassword ? 'Hide password' : 'Show password'}
+            >
+              {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+            </button>
+          }
         />
 
         <div className="text-xs text-slate-500 flex items-start gap-2 pt-1">

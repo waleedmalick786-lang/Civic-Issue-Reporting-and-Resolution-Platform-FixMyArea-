@@ -4,24 +4,33 @@ interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> {
   label?: string;
   error?: string;
   icon?: React.ReactNode;
+  rightElement?: React.ReactNode;
 }
 
 export const Input = React.forwardRef<HTMLInputElement, InputProps>(
-  ({ label, error, icon, className = '', ...props }, ref) => {
+  ({ label, error, icon, rightElement, className = '', id, ...props }, ref) => {
+    const generatedId = React.useId();
+    const inputId = id || generatedId;
     return (
       <div className="w-full flex flex-col gap-1.5">
-        {label && <label className="text-sm font-semibold text-slate-700">{label}</label>}
+        {label && (
+          <label htmlFor={inputId} className="text-sm font-semibold text-slate-700">
+            {label}
+          </label>
+        )}
         <div className="relative flex items-center">
-          {icon && <div className="absolute left-3.5 text-slate-400">{icon}</div>}
+          {icon && <div className="absolute left-3.5 text-slate-400 pointer-events-none">{icon}</div>}
           <input
+            id={inputId}
             ref={ref}
-            className={`w-full h-11 ${icon ? 'pl-10' : 'px-3.5'} pr-3.5 rounded-xl border border-slate-200 bg-white text-slate-900 placeholder:text-slate-400 text-sm focus:outline-hidden focus:border-slate-800 focus:ring-2 focus:ring-slate-800/10 transition-all ${
-              error ? 'border-rose-400 focus:border-rose-500' : ''
+            className={`w-full h-11 ${icon ? 'pl-10' : 'px-3.5'} ${rightElement ? 'pr-10' : 'pr-3.5'} rounded-xl border border-slate-200 bg-white text-slate-900 placeholder:text-slate-400 text-sm focus:outline-hidden focus:border-teal-700 focus:ring-2 focus:ring-teal-700/15 transition-all ${
+              error ? 'border-rose-400 focus:border-rose-500 focus:ring-rose-500/15' : ''
             } ${className}`}
             {...props}
           />
+          {rightElement && <div className="absolute right-2.5 flex items-center">{rightElement}</div>}
         </div>
-        {error && <span className="text-xs font-medium text-rose-500 mt-0.5">{error}</span>}
+        {error && <span className="text-xs font-medium text-rose-600 mt-0.5">{error}</span>}
       </div>
     );
   }

@@ -68,13 +68,15 @@ export const PublicNavbar: React.FC = () => {
           <div className="hidden md:flex items-center gap-3">
             {showLoggedInActions ? (
               <div className="flex items-center gap-3">
-                <Link
-                  href="/citizen/report-issue"
-                  className="inline-flex items-center gap-2 h-10 px-4 rounded-xl bg-slate-900 text-white font-semibold text-sm hover:bg-slate-800 transition-colors shadow-xs"
-                >
-                  <PlusCircle className="w-4 h-4" />
-                  Report Issue
-                </Link>
+                {role === 'Citizen' && (
+                  <Link
+                    href="/citizen/report-issue"
+                    className="inline-flex items-center gap-2 h-10 px-4 rounded-xl bg-slate-900 text-white font-semibold text-sm hover:bg-slate-800 transition-colors shadow-xs"
+                  >
+                    <PlusCircle className="w-4 h-4" />
+                    Report Issue
+                  </Link>
+                )}
                 <Link
                   href={getDashboardPath()}
                   className="inline-flex items-center gap-2 h-10 px-4 rounded-xl border border-slate-300 bg-white text-slate-900 font-semibold text-sm hover:bg-slate-50 transition-colors"
@@ -137,13 +139,15 @@ export const PublicNavbar: React.FC = () => {
           <div className="pt-4 border-t border-slate-100 flex flex-col gap-2">
             {showLoggedInActions ? (
               <>
-                <Link
-                  href="/citizen/report-issue"
-                  onClick={() => setMobileOpen(false)}
-                  className="w-full h-11 rounded-xl bg-slate-900 text-white flex items-center justify-center font-semibold text-sm"
-                >
-                  Report Issue
-                </Link>
+                {role === 'Citizen' && (
+                  <Link
+                    href="/citizen/report-issue"
+                    onClick={() => setMobileOpen(false)}
+                    className="w-full h-11 rounded-xl bg-slate-900 text-white flex items-center justify-center font-semibold text-sm"
+                  >
+                    Report Issue
+                  </Link>
+                )}
                 <Link
                   href={getDashboardPath()}
                   onClick={() => setMobileOpen(false)}

@@ -15,6 +15,20 @@ export interface RegisterRequest {
   phone?: string;
 }
 
+function normalizeUser(raw: any): User {
+  return {
+    id: String(raw?.id ?? ''),
+    name: raw?.name ?? raw?.fullName ?? '',
+    email: raw?.email ?? '',
+    role: raw?.role as UserRole,
+    avatar: raw?.avatar ?? raw?.avatarUrl ?? undefined,
+    phone: raw?.phone ?? undefined,
+    departmentId: raw?.departmentId != null ? String(raw.departmentId) : undefined,
+    departmentName: raw?.departmentName ?? undefined,
+    createdAt: raw?.createdAt ?? '',
+  };
+}
+
 export const authService = {
   async login(data: LoginRequest): Promise<{ token: string; user: User }> {
     if (!IS_DEMO_MODE) {
@@ -26,7 +40,10 @@ export const authService = {
       if (typeof window !== 'undefined' && result.token) {
         localStorage.setItem('fixmyarea_jwt_token', result.token);
       }
-      return result;
+      return {
+        token: result.token,
+        user: normalizeUser(result.user),
+      };
     }
 
     // Demo Mode Fallback
@@ -61,7 +78,10 @@ export const authService = {
       if (typeof window !== 'undefined' && result.token) {
         localStorage.setItem('fixmyarea_jwt_token', result.token);
       }
-      return result;
+      return {
+        token: result.token,
+        user: normalizeUser(result.user),
+      };
     }
 
     // Demo Mode Fallback
@@ -88,7 +108,7 @@ export const authService = {
   async getCurrentUser(): Promise<User> {
     if (!IS_DEMO_MODE) {
       const response = await apiClient.get('/auth/me');
-      return response.data;
+      return normalizeUser(response.data);
     }
 
     return MOCK_USERS[0];

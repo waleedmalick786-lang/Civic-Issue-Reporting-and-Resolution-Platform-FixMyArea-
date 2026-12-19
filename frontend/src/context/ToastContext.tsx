@@ -40,7 +40,7 @@ export const ToastProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         {toasts.map((toast) => (
           <div
             key={toast.id}
-            className={`flex items-start gap-3 p-4 rounded-xl shadow-lg border text-sm transition-all animate-in fade-in slide-in-from-bottom-2 ${
+            className={`flex items-start gap-3 p-4 rounded-xl shadow-lg border text-sm transition-all animate-fade-in-up ${
               toast.type === 'success'
                 ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
                 : toast.type === 'error'

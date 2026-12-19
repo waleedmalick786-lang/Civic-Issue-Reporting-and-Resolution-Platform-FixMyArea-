@@ -3,6 +3,7 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import { User, UserRole } from '@/types';
 import { authService } from '@/services/authService';
+import { IS_DEMO_MODE } from '@/services/api';
 import { stopSignalRConnection } from '@/services/signalrService';
 import { MOCK_USERS } from '@/mock-data';
 
@@ -38,12 +39,16 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
             const userProfile = await authService.getCurrentUser();
             setCurrentUser(userProfile);
             setRole(userProfile.role);
+            localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(userProfile));
+            localStorage.setItem(ROLE_STORAGE_KEY, userProfile.role);
           } catch {
             // Token expired or invalid
             localStorage.removeItem('fixmyarea_jwt_token');
+            localStorage.removeItem(USER_STORAGE_KEY);
+            localStorage.removeItem(ROLE_STORAGE_KEY);
           }
-        } else {
-          // Restore demo user fallback if present
+        } else if (IS_DEMO_MODE) {
+          // Restore demo user fallback only in explicit demo mode
           try {
             const savedUser = localStorage.getItem(USER_STORAGE_KEY);
             const savedRole = localStorage.getItem(ROLE_STORAGE_KEY) as UserRole | null;
@@ -54,6 +59,9 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
           } catch {
             // Ignore storage errors
           }
+        } else {
+          localStorage.removeItem(USER_STORAGE_KEY);
+          localStorage.removeItem(ROLE_STORAGE_KEY);
         }
       }
       setIsInitialized(true);

@@ -119,13 +119,13 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({ role, isMobi
               key={item.href}
               href={item.href}
               onClick={onMobileClose}
-              className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all ${
+              className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all duration-150 ${
                 isActive
-                  ? 'bg-slate-800 text-white font-bold border border-slate-700 shadow-sm'
-                  : 'text-slate-300 hover:bg-slate-800/60 hover:text-white'
+                  ? 'bg-slate-800/95 text-white font-semibold border border-slate-700/90 shadow-sm'
+                  : 'text-slate-300 hover:bg-slate-800/60 hover:text-white hover:translate-x-0.5'
               }`}
             >
-              <Icon className={`w-4 h-4 ${isActive ? 'text-white' : 'text-slate-400'}`} />
+              <Icon className={`w-4 h-4 shrink-0 transition-colors ${isActive ? 'text-teal-400' : 'text-slate-400'}`} />
               <span>{item.label}</span>
             </Link>
           );
@@ -151,9 +151,9 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({ role, isMobi
 
       {/* Mobile Drawer */}
       {isMobileOpen && (
-        <div className="fixed inset-0 z-50 lg:hidden flex">
+        <div className="fixed inset-0 z-50 lg:hidden flex animate-fade-in">
           <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs" onClick={onMobileClose} />
-          <div className="relative z-10">{content}</div>
+          <div className="relative z-10 h-full">{content}</div>
         </div>
       )}
     </>

@@ -43,11 +43,11 @@ export const IssueCard: React.FC<IssueCardProps> = ({ issue, detailHref, onUpvot
         showToast('Complaint upvoted!', 'success');
       }
     } catch (err: any) {
-      // Fallback for local context
-      toggleUpvote(issue.id);
-      setUpvotes((prev) => (hasUpvoted ? prev - 1 : prev + 1));
-      setHasUpvoted(!hasUpvoted);
-      showToast(hasUpvoted ? 'Upvote removed.' : 'Complaint upvoted!', 'success');
+      if (err?.response?.status === 401) {
+        showToast('Please sign in to upvote issues.', 'info');
+      } else {
+        showToast(err?.response?.data?.message || 'Unable to update vote right now.', 'error');
+      }
     } finally {
       setVoting(false);
       if (onUpvoteToggle) onUpvoteToggle();
@@ -55,7 +55,7 @@ export const IssueCard: React.FC<IssueCardProps> = ({ issue, detailHref, onUpvot
   };
 
   return (
-    <div className="bg-white rounded-2xl border border-slate-200/90 overflow-hidden shadow-xs hover:shadow-md transition-all duration-200 flex flex-col group">
+    <div className="bg-white rounded-2xl border border-slate-200/90 overflow-hidden shadow-xs hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 flex flex-col group">
       {/* Card Image */}
       <div className="relative h-48 w-full bg-slate-100 overflow-hidden">
         <img

@@ -1,0 +1,56 @@
+import { apiClient } from './api';
+import { UserRole } from '@/types';
+
+export interface AdminUserItem {
+  id: string;
+  fullName: string;
+  email: string;
+  phone?: string;
+  role: UserRole;
+  departmentId?: number;
+  departmentName?: string;
+  workerStatus?: string;
+  isActive: boolean;
+  createdAt: string;
+}
+
+export interface AppointOfficerInput {
+  fullName: string;
+  email: string;
+  phone?: string;
+  departmentId: number;
+  password: string;
+}
+
+export interface AppointWorkerInput {
+  fullName: string;
+  email: string;
+  phone?: string;
+  departmentId: number;
+  password: string;
+}
+
+export const userService = {
+  async getUsers(role?: string, departmentId?: number): Promise<AdminUserItem[]> {
+    const response = await apiClient.get<AdminUserItem[]>('/users', {
+      params: { role, departmentId },
+    });
+    return response.data;
+  },
+
+  async appointOfficer(input: AppointOfficerInput): Promise<AdminUserItem> {
+    const response = await apiClient.post<AdminUserItem>('/users/appoint-officer', input);
+    return response.data;
+  },
+
+  async appointWorker(input: AppointWorkerInput): Promise<AdminUserItem> {
+    const response = await apiClient.post<AdminUserItem>('/users/appoint-worker', input);
+    return response.data;
+  },
+
+  async updateUserStatus(userId: string, isActive: boolean): Promise<void> {
+    await apiClient.patch(`/users/${userId}/status`, null, {
+      params: { isActive },
+    });
+  },
+};

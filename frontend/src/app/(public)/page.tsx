@@ -3,7 +3,6 @@
 import React from 'react';
 import Link from 'next/link';
 import { ISSUE_CATEGORIES } from '@/constants';
-import { MOCK_SYSTEM_METRICS } from '@/mock-data';
 import { useIssues } from '@/context/IssueContext';
 import { IssueCard } from '@/components/issues/IssueCard';
 import { LeafletMap } from '@/components/maps/LeafletMap';
@@ -20,6 +19,8 @@ import {
 export default function LandingPage() {
   const { issues } = useIssues();
   const latestIssues = issues.slice(0, 3);
+  const resolvedCount = issues.filter((i) => i.status === 'Resolved').length;
+  const activeCount = issues.filter((i) => i.status === 'InProgress' || i.status === 'Assigned' || i.status === 'UnderReview').length;
 
   return (
     <div className="space-y-20 pb-16">
@@ -59,16 +60,16 @@ export default function LandingPage() {
             {/* Quick Metrics Counter */}
             <div className="pt-8 border-t border-slate-800 grid grid-cols-3 gap-4 text-center lg:text-left">
               <div>
-                <p className="text-2xl font-bold text-white">{MOCK_SYSTEM_METRICS.resolvedComplaints.toLocaleString()}+</p>
-                <p className="text-xs text-slate-400">Issues Fixed</p>
+                <p className="text-2xl font-bold text-white">{issues.length}</p>
+                <p className="text-xs text-slate-400">Reported Issues</p>
               </div>
               <div>
-                <p className="text-2xl font-bold text-slate-300">{MOCK_SYSTEM_METRICS.averageResolutionDays} Days</p>
-                <p className="text-xs text-slate-400">Avg. Resolution Time</p>
+                <p className="text-2xl font-bold text-teal-400">{activeCount}</p>
+                <p className="text-xs text-slate-400">Active In Progress</p>
               </div>
               <div>
-                <p className="text-2xl font-bold text-white">{MOCK_SYSTEM_METRICS.totalCitizens.toLocaleString()}+</p>
-                <p className="text-xs text-slate-400">Active Citizens</p>
+                <p className="text-2xl font-bold text-emerald-400">{resolvedCount}</p>
+                <p className="text-xs text-slate-400">Issues Resolved</p>
               </div>
             </div>
           </div>

@@ -1,94 +1,111 @@
 'use client';
 
-import React, { useState } from 'react';
-import { MOCK_USERS } from '@/mock-data';
+import React, { useState, useEffect } from 'react';
+import { userService, AdminUserItem } from '@/services/userService';
 import { DataTable } from '@/components/tables/DataTable';
-import { Input, Button } from '@/components/forms/FormControls';
-import { ConfirmationModal, Modal } from '@/components/common/Modal';
+import { ConfirmationModal } from '@/components/common/Modal';
+import { LoadingSpinner, EmptyState } from '@/components/common/EmptyState';
 import { useToast } from '@/context/ToastContext';
-import { Search, UserPlus, ShieldAlert, CheckCircle, Ban } from 'lucide-react';
-import { User } from '@/types';
+import { Search, Ban, CheckCircle } from 'lucide-react';
 
 export default function ManageCitizensPage() {
   const { showToast } = useToast();
-  const [users, setUsers] = useState<User[]>(MOCK_USERS);
+  const [users, setUsers] = useState<AdminUserItem[]>([]);
+  const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
-  const [selectedUser, setSelectedUser] = useState<User | null>(null);
-  const [isBanModalOpen, setIsBanModalOpen] = useState(false);
-  const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  const [selectedUser, setSelectedUser] = useState<AdminUserItem | null>(null);
+  const [isStatusModalOpen, setIsStatusModalOpen] = useState(false);
 
-  const [newName, setNewName] = useState('');
-  const [newEmail, setNewEmail] = useState('');
+  useEffect(() => {
+    async function loadCitizens() {
+      try {
+        setLoading(true);
+        const data = await userService.getUsers('Citizen');
+        setUsers(data);
+      } catch (err: any) {
+        showToast(err?.response?.data?.message || 'Unable to load citizens.', 'error');
+      } finally {
+        setLoading(false);
+      }
+    }
+    loadCitizens();
+  }, [showToast]);
 
-  const filteredUsers = users.filter((u) =>
-    u.name.toLowerCase().includes(search.toLowerCase()) || u.email.toLowerCase().includes(search.toLowerCase())
+  const filteredUsers = users.filter(
+    (u) =>
+      u.fullName.toLowerCase().includes(search.toLowerCase()) ||
+      u.email.toLowerCase().includes(search.toLowerCase())
   );
 
-  const handleBanUser = () => {
-    if (selectedUser) {
-      setUsers((prev) => prev.filter((u) => u.id !== selectedUser.id));
-      showToast(`User ${selectedUser.name} suspended.`, 'warning');
+  const handleToggleStatus = async () => {
+    if (!selectedUser) return;
+    const nextActive = !selectedUser.isActive;
+    try {
+      await userService.updateUserStatus(selectedUser.id, nextActive);
+      setUsers((prev) =>
+        prev.map((u) => (u.id === selectedUser.id ? { ...u, isActive: nextActive } : u))
+      );
+      showToast(
+        `Citizen ${selectedUser.fullName} ${nextActive ? 'reactivated' : 'suspended'}.`,
+        nextActive ? 'success' : 'warning'
+      );
+    } catch (err: any) {
+      showToast(err?.response?.data?.message || 'Failed to update user status.', 'error');
+    } finally {
       setSelectedUser(null);
     }
   };
 
-  const handleAddCitizen = (e: React.FormEvent) => {
-    e.preventDefault();
-    const newUser: User = {
-      id: `user-${Date.now()}`,
-      name: newName,
-      email: newEmail,
-      role: 'Citizen',
-      createdAt: new Date().toISOString().split('T')[0],
-    };
-    setUsers([newUser, ...users]);
-    showToast(`Citizen ${newName} created successfully.`, 'success');
-    setIsAddModalOpen(false);
-    setNewName('');
-    setNewEmail('');
-  };
-
   const columns = [
-    { header: 'Name', accessorKey: 'name' as const },
+    { header: 'Name', accessorKey: 'fullName' as const },
     { header: 'Email Address', accessorKey: 'email' as const },
     {
-      header: 'Role',
-      cell: (row: User) => (
-        <span className="text-xs font-bold px-2 py-0.5 rounded-md bg-teal-50 text-teal-700">
-          {row.role}
+      header: 'Status',
+      cell: (row: AdminUserItem) => (
+        <span
+          className={`text-xs font-bold px-2.5 py-1 rounded-md ${
+            row.isActive ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'
+          }`}
+        >
+          {row.isActive ? 'Active' : 'Suspended'}
         </span>
       ),
     },
-    { header: 'Registered On', accessorKey: 'createdAt' as const },
+    {
+      header: 'Registered On',
+      cell: (row: AdminUserItem) => (
+        <span className="text-xs text-slate-600">{new Date(row.createdAt).toLocaleDateString()}</span>
+      ),
+    },
     {
       header: 'Actions',
-      cell: (row: User) => (
+      cell: (row: AdminUserItem) => (
         <button
           onClick={() => {
             setSelectedUser(row);
-            setIsBanModalOpen(true);
+            setIsStatusModalOpen(true);
           }}
-          className="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50 transition-colors"
-          title="Suspend User"
+          className={`p-1.5 rounded-lg transition-colors ${
+            row.isActive ? 'text-rose-600 hover:bg-rose-50' : 'text-emerald-600 hover:bg-emerald-50'
+          }`}
+          title={row.isActive ? 'Suspend User' : 'Reactivate User'}
         >
-          <Ban className="w-4 h-4" />
+          {row.isActive ? <Ban className="w-4 h-4" /> : <CheckCircle className="w-4 h-4" />}
         </button>
       ),
     },
   ];
 
+  if (loading) {
+    return <LoadingSpinner label="Loading Registered Citizens..." />;
+  }
+
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <span className="text-xs font-bold uppercase tracking-wider text-teal-600">User Administration</span>
-          <h1 className="text-3xl font-extrabold text-slate-900 mt-1">Manage Citizens</h1>
-          <p className="text-sm text-slate-600">Overview and user access governance for registered citizens.</p>
-        </div>
-
-        <Button onClick={() => setIsAddModalOpen(true)} variant="secondary" icon={<UserPlus className="w-4 h-4" />}>
-          Add New Citizen
-        </Button>
+      <div>
+        <span className="text-xs font-bold uppercase tracking-wider text-teal-700">User Administration</span>
+        <h1 className="text-3xl font-extrabold text-slate-900 mt-1">Manage Citizens</h1>
+        <p className="text-sm text-slate-600">Overview and account access governance for registered citizens.</p>
       </div>
 
       <div className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-xs">
@@ -99,37 +116,30 @@ export default function ManageCitizensPage() {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search citizen by name or email..."
-            className="w-full h-11 pl-10 pr-4 rounded-xl border border-slate-200 text-sm focus:outline-hidden"
+            className="w-full h-11 pl-10 pr-4 rounded-xl border border-slate-200 text-sm focus:outline-hidden focus:border-teal-700"
           />
         </div>
       </div>
 
-      <DataTable columns={columns} data={filteredUsers} keyExtractor={(u) => u.id} />
+      {filteredUsers.length === 0 ? (
+        <EmptyState title="No Citizens Found" description="No registered citizens match your search." />
+      ) : (
+        <DataTable columns={columns} data={filteredUsers} keyExtractor={(u) => u.id} />
+      )}
 
-      {/* Ban Confirmation Modal */}
       <ConfirmationModal
-        isOpen={isBanModalOpen}
-        onClose={() => setIsBanModalOpen(false)}
-        onConfirm={handleBanUser}
-        title="Suspend Citizen Account"
-        message={`Are you sure you want to suspend account for ${selectedUser?.name}? They will lose access to report complaints.`}
+        isOpen={isStatusModalOpen}
+        onClose={() => setIsStatusModalOpen(false)}
+        onConfirm={handleToggleStatus}
+        title={selectedUser?.isActive ? 'Suspend Citizen Account' : 'Reactivate Citizen Account'}
+        message={
+          selectedUser?.isActive
+            ? `Are you sure you want to suspend ${selectedUser?.fullName}? They will lose access to submit new complaints.`
+            : `Reactivate account for ${selectedUser?.fullName}?`
+        }
+        variant={selectedUser?.isActive ? 'danger' : 'info'}
+        confirmText={selectedUser?.isActive ? 'Suspend' : 'Reactivate'}
       />
-
-      {/* Add Modal */}
-      <Modal isOpen={isAddModalOpen} onClose={() => setIsAddModalOpen(false)} title="Register Citizen Account">
-        <form onSubmit={handleAddCitizen} className="space-y-4">
-          <Input label="Full Name" value={newName} onChange={(e) => setNewName(e.target.value)} required />
-          <Input label="Email Address" type="email" value={newEmail} onChange={(e) => setNewEmail(e.target.value)} required />
-          <div className="pt-2 flex justify-end gap-2">
-            <Button type="button" variant="outline" onClick={() => setIsAddModalOpen(false)}>
-              Cancel
-            </Button>
-            <Button type="submit" variant="secondary">
-              Save Account
-            </Button>
-          </div>
-        </form>
-      </Modal>
     </div>
   );
 }

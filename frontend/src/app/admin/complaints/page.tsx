@@ -1,20 +1,39 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { MOCK_ISSUES, MOCK_DEPARTMENTS } from '@/mock-data';
+import { issueService, IssueDto } from '@/services/issueService';
 import { DataTable } from '@/components/tables/DataTable';
 import { StatusBadge, PriorityBadge } from '@/components/common/StatusBadge';
-import { Input, Select } from '@/components/forms/FormControls';
-import { Search, Eye, Filter } from 'lucide-react';
+import { LoadingSpinner, EmptyState } from '@/components/common/EmptyState';
+import { useToast } from '@/context/ToastContext';
+import { Search, Eye } from 'lucide-react';
 import { IssueStatus, IssuePriority } from '@/types';
 
 export default function AllComplaintsAdminPage() {
+  const { showToast } = useToast();
+  const [issues, setIssues] = useState<IssueDto[]>([]);
+  const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState<IssueStatus | ''>('');
   const [priority, setPriority] = useState<IssuePriority | ''>('');
 
-  const filtered = MOCK_ISSUES.filter((i) => {
+  useEffect(() => {
+    async function loadIssues() {
+      try {
+        setLoading(true);
+        const data = await issueService.getIssues();
+        setIssues(data);
+      } catch (err: any) {
+        showToast(err?.response?.data?.message || 'Unable to load complaints.', 'error');
+      } finally {
+        setLoading(false);
+      }
+    }
+    loadIssues();
+  }, [showToast]);
+
+  const filtered = issues.filter((i) => {
     const matchesSearch =
       i.title.toLowerCase().includes(search.toLowerCase()) ||
       i.trackingNumber.toLowerCase().includes(search.toLowerCase());
@@ -29,19 +48,22 @@ export default function AllComplaintsAdminPage() {
     { header: 'Category', accessorKey: 'category' as const },
     {
       header: 'Status',
-      cell: (row: typeof MOCK_ISSUES[0]) => <StatusBadge status={row.status} size="sm" />,
+      cell: (row: IssueDto) => <StatusBadge status={row.status} size="sm" />,
     },
     {
       header: 'Priority',
-      cell: (row: typeof MOCK_ISSUES[0]) => <PriorityBadge priority={row.priority} size="sm" />,
+      cell: (row: IssueDto) => <PriorityBadge priority={row.priority} size="sm" />,
     },
-    { header: 'Department', accessorKey: 'departmentName' as const },
+    {
+      header: 'Department',
+      cell: (row: IssueDto) => <span className="text-xs text-slate-700">{row.departmentName || 'Unassigned'}</span>,
+    },
     {
       header: 'Actions',
-      cell: (row: typeof MOCK_ISSUES[0]) => (
+      cell: (row: IssueDto) => (
         <Link
           href={`/issues/${row.id}`}
-          className="p-1.5 rounded-lg text-teal-600 hover:bg-teal-50 transition-colors inline-block"
+          className="p-1.5 rounded-lg text-teal-700 hover:bg-teal-50 transition-colors inline-block"
           title="View Details"
         >
           <Eye className="w-4 h-4" />
@@ -50,10 +72,14 @@ export default function AllComplaintsAdminPage() {
     },
   ];
 
+  if (loading) {
+    return <LoadingSpinner label="Loading System Complaints..." />;
+  }
+
   return (
     <div className="space-y-6">
       <div>
-        <span className="text-xs font-bold uppercase tracking-wider text-teal-600">Master Registry</span>
+        <span className="text-xs font-bold uppercase tracking-wider text-teal-700">Master Registry</span>
         <h1 className="text-3xl font-extrabold text-slate-900 mt-1">All System Complaints</h1>
         <p className="text-sm text-slate-600">Central complaint overview across all municipal departments.</p>
       </div>
@@ -66,7 +92,7 @@ export default function AllComplaintsAdminPage() {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search by tracking number or complaint title..."
-            className="w-full h-11 pl-10 pr-4 rounded-xl border border-slate-200 text-sm focus:outline-hidden"
+            className="w-full h-11 pl-10 pr-4 rounded-xl border border-slate-200 text-sm focus:outline-hidden focus:border-teal-700"
           />
         </div>
 
@@ -78,8 +104,11 @@ export default function AllComplaintsAdminPage() {
           >
             <option value="">All Statuses</option>
             <option value="Pending">Pending</option>
+            <option value="UnderReview">Under Review</option>
+            <option value="Assigned">Assigned</option>
             <option value="InProgress">In Progress</option>
             <option value="Resolved">Resolved</option>
+            <option value="Rejected">Rejected</option>
           </select>
 
           <select
@@ -96,7 +125,11 @@ export default function AllComplaintsAdminPage() {
         </div>
       </div>
 
-      <DataTable columns={columns} data={filtered} keyExtractor={(i) => i.id} />
+      {filtered.length === 0 ? (
+        <EmptyState title="No Complaints Found" description="No complaints match your current filter criteria." />
+      ) : (
+        <DataTable columns={columns} data={filtered} keyExtractor={(i) => i.id} />
+      )}
     </div>
   );
 }
