@@ -199,6 +199,13 @@ public class WorkerWorkflowService : IWorkerWorkflowService
                 issue.Id,
                 $"/citizen/my-reports/{issue.Id}"
             );
+            await _notificationService.NotifySuperAdminsAsync(
+                $"Complaint Resolved: {issue.TrackingNumber}",
+                $"{worker.FullName} resolved '{issue.Title}' and uploaded before/after evidence.",
+                NotificationType.Success,
+                issue.Id,
+                $"/issues/{issue.Id}"
+            );
         }
         catch
         {

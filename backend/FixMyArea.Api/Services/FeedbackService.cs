@@ -10,10 +10,12 @@ namespace FixMyArea.Api.Services;
 public class FeedbackService : IFeedbackService
 {
     private readonly ApplicationDbContext _context;
+    private readonly INotificationService _notificationService;
 
-    public FeedbackService(ApplicationDbContext context)
+    public FeedbackService(ApplicationDbContext context, INotificationService notificationService)
     {
         _context = context;
+        _notificationService = notificationService;
     }
 
     public async Task<FeedbackDto> SubmitFeedbackAsync(Guid issueId, string citizenUserId, SubmitFeedbackDto dto)
@@ -59,6 +61,21 @@ public class FeedbackService : IFeedbackService
 
         _context.CitizenFeedbacks.Add(feedback);
         await _context.SaveChangesAsync();
+
+        try
+        {
+            await _notificationService.NotifySuperAdminsAsync(
+                $"Citizen Feedback Received: {issue.TrackingNumber}",
+                $"{feedback.CitizenName} rated '{issue.Title}' {feedback.Rating}/5 stars ({feedback.Category}).",
+                NotificationType.Info,
+                issue.Id,
+                $"/issues/{issue.Id}"
+            );
+        }
+        catch
+        {
+            // Ignore notification failure
+        }
 
         return MapToDto(feedback);
     }

@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 using FixMyArea.Api.Data;
@@ -6,6 +7,7 @@ using FixMyArea.Api.Enums;
 using FixMyArea.Api.Hubs;
 using FixMyArea.Api.Interfaces;
 using FixMyArea.Api.Models.Notification;
+using FixMyArea.Api.Models.User;
 
 namespace FixMyArea.Api.Services;
 
@@ -14,15 +16,18 @@ public class NotificationService : INotificationService
     private readonly ApplicationDbContext _context;
     private readonly IHubContext<NotificationHub> _hubContext;
     private readonly ILogger<NotificationService> _logger;
+    private readonly UserManager<ApplicationUser> _userManager;
 
     public NotificationService(
         ApplicationDbContext context,
         IHubContext<NotificationHub> hubContext,
-        ILogger<NotificationService> logger)
+        ILogger<NotificationService> logger,
+        UserManager<ApplicationUser> userManager)
     {
         _context = context;
         _hubContext = hubContext;
         _logger = logger;
+        _userManager = userManager;
     }
 
     public async Task<NotificationDto> CreateAndSendNotificationAsync(
@@ -70,6 +75,35 @@ public class NotificationService : INotificationService
         }
 
         return dto;
+    }
+
+    public async Task NotifySuperAdminsAsync(
+        string title,
+        string message,
+        NotificationType type = NotificationType.Info,
+        Guid? relatedIssueId = null,
+        string? targetLink = null,
+        string? excludeUserId = null)
+    {
+        var superAdmins = await _userManager.GetUsersInRoleAsync("SuperAdmin");
+        var activeAdminIds = superAdmins
+            .Where(u => u.IsActive && (string.IsNullOrEmpty(excludeUserId) || u.Id != excludeUserId))
+            .Select(u => u.Id)
+            .Distinct()
+            .ToList();
+
+        var resolvedTargetLink = targetLink ?? (relatedIssueId.HasValue ? $"/issues/{relatedIssueId.Value}" : "/admin/complaints");
+
+        foreach (var adminId in activeAdminIds)
+        {
+            await CreateAndSendNotificationAsync(
+                adminId,
+                title,
+                message,
+                type,
+                relatedIssueId,
+                resolvedTargetLink);
+        }
     }
 
     public async Task<IEnumerable<NotificationDto>> GetMyNotificationsAsync(string userId)

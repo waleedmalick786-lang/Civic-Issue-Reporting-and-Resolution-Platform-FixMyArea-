@@ -178,6 +178,14 @@ public class DepartmentWorkflowService : IDepartmentWorkflowService
                 NotificationType.Warning,
                 issue.Id
             );
+            await _notificationService.NotifySuperAdminsAsync(
+                $"Complaint Rejected: {issue.TrackingNumber}",
+                $"'{issue.Title}' was rejected by {officer.FullName}. Reason: {dto.RejectionReason}",
+                NotificationType.Warning,
+                issue.Id,
+                $"/issues/{issue.Id}",
+                isSuperAdmin ? officerUserId : null
+            );
         }
         catch
         {

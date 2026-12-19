@@ -200,6 +200,13 @@ public class IssueService : IIssueService
                         NotificationType.Info,
                         issue.Id
                     );
+                    await _notificationService.NotifySuperAdminsAsync(
+                        $"New Complaint: {issue.TrackingNumber}",
+                        $"{citizen.FullName} submitted '{issue.Title}' under {category.Name}.",
+                        NotificationType.Info,
+                        issue.Id,
+                        $"/issues/{issue.Id}"
+                    );
                 }
                 catch
                 {
