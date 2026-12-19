@@ -7,6 +7,10 @@ interface IssueTimelineProps {
 }
 
 export const IssueTimeline: React.FC<IssueTimelineProps> = ({ events }) => {
+  if (!events || events.length === 0) {
+    return <p className="text-xs text-slate-500 italic">No status updates recorded yet.</p>;
+  }
+
   return (
     <div className="flow-root">
       <ul className="-mb-8">
@@ -44,7 +48,9 @@ export const IssueTimeline: React.FC<IssueTimelineProps> = ({ events }) => {
                   <div className="flex-1 min-w-0 pt-0.5">
                     <div className="flex items-center justify-between">
                       <h4 className="text-sm font-bold text-slate-900">{event.title}</h4>
-                      <span className="text-xs text-slate-400 font-mono">{event.timestamp}</span>
+                      <span className="text-xs text-slate-400 font-mono">
+                        {event.timestamp ? new Date(event.timestamp).toLocaleString() : ''}
+                      </span>
                     </div>
                     <p className="text-xs text-slate-600 mt-1">{event.description}</p>
                     <div className="mt-2 text-[11px] font-medium text-slate-500 flex items-center gap-1.5">

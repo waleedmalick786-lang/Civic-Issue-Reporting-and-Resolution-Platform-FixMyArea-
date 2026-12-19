@@ -79,6 +79,8 @@ public class IssueService : IIssueService
             .Include(i => i.AssignedWorker)
             .Include(i => i.Images)
             .Include(i => i.Votes)
+            .Include(i => i.StatusHistory)
+            .Include(i => i.Evidence)
             .FirstOrDefaultAsync(i => i.Id == id);
 
         if (issue == null) return null;
@@ -224,6 +226,8 @@ public class IssueService : IIssueService
             .Include(i => i.AssignedWorker)
             .Include(i => i.Images)
             .Include(i => i.Votes)
+            .Include(i => i.StatusHistory)
+            .Include(i => i.Evidence)
             .FirstOrDefaultAsync(i => i.Id == id);
 
         if (issue == null)
@@ -308,6 +312,29 @@ public class IssueService : IIssueService
             UpvotesCount = issue.Votes?.Count ?? 0,
             HasUpvoted = !string.IsNullOrEmpty(currentUserId) && (issue.Votes?.Any(v => v.CitizenId == currentUserId) ?? false),
             Images = issue.Images?.Select(img => img.ImagePath).ToList() ?? new List<string>(),
+            Evidence = issue.Evidence != null
+                ? new IssueEvidenceDto
+                {
+                    BeforeImageUrl = issue.Evidence.BeforeImagePath,
+                    AfterImageUrl = issue.Evidence.AfterImagePath,
+                    Notes = issue.Evidence.Notes,
+                    UploadedAt = issue.Evidence.UploadedAt,
+                    UploadedBy = issue.AssignedWorker?.FullName ?? issue.Evidence.UploadedByWorkerId
+                }
+                : null,
+            Timeline = issue.StatusHistory?
+                .OrderBy(h => h.Timestamp)
+                .Select(h => new IssueTimelineEventDto
+                {
+                    Id = h.Id,
+                    Title = h.Title,
+                    Description = h.Description,
+                    Status = h.Status,
+                    Timestamp = h.Timestamp,
+                    ActorName = h.ActorName,
+                    ActorRole = h.ActorRole
+                })
+                .ToList() ?? new List<IssueTimelineEventDto>(),
             CreatedAt = issue.CreatedAt,
             UpdatedAt = issue.UpdatedAt,
             ResolvedAt = issue.ResolvedAt
