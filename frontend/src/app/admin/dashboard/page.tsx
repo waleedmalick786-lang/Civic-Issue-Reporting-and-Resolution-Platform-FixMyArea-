@@ -22,12 +22,17 @@ export default function AdminDashboardPage() {
     try {
       setLoading(true);
       setError(null);
-      const [data, issuesList] = await Promise.all([
+      const [dashResult, issuesResult] = await Promise.allSettled([
         dashboardService.getAdminDashboard(),
         issueService.getIssues(),
       ]);
-      setDashboardData(data);
-      setRecentIssues(issuesList.slice(0, 10));
+
+      if (dashResult.status === 'fulfilled') {
+        setDashboardData(dashResult.value);
+        setRecentIssues(issuesResult.status === 'fulfilled' ? issuesResult.value.slice(0, 10) : []);
+      } else {
+        throw dashResult.reason;
+      }
     } catch (err: any) {
       setError(err?.response?.data?.message || 'Unable to load SuperAdmin dashboard metrics.');
       setDashboardData(null);
@@ -76,7 +81,7 @@ export default function AdminDashboardPage() {
           <button
             type="button"
             onClick={loadDashboard}
-            className="px-3 py-1.5 rounded-lg bg-white border border-rose-300 text-xs font-bold text-rose-800 hover:bg-rose-100"
+            className="px-3 py-1.5 rounded-lg bg-rose-600 border border-rose-600 text-xs font-bold text-white hover:bg-rose-700"
           >
             Retry
           </button>

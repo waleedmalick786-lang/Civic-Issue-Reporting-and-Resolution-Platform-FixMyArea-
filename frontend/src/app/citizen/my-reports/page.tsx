@@ -93,7 +93,7 @@ export default function MyReportsPage() {
           <button
             type="button"
             onClick={loadMyReports}
-            className="px-3 py-1.5 rounded-lg bg-white border border-rose-300 text-xs font-bold text-rose-800 hover:bg-rose-100"
+            className="px-3 py-1.5 rounded-lg bg-rose-600 border border-rose-600 text-xs font-bold text-white hover:bg-rose-700"
           >
             Retry
           </button>

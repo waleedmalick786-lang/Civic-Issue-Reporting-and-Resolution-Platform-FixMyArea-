@@ -171,16 +171,12 @@ public class DashboardService : IDashboardService
 
     public async Task<AdminDashboardDto> GetAdminDashboardAsync()
     {
-        // 1. Role-based user counts
-        var citizens = await _userManager.GetUsersInRoleAsync("Citizen");
-        var officers = await _userManager.GetUsersInRoleAsync("DepartmentOfficer");
-        var workers = await _userManager.GetUsersInRoleAsync("FieldWorker");
+        // 1. Role-based user counts via direct SQL COUNT queries
+        int totalCitizens = await CountActiveUsersInRoleAsync("Citizen");
+        int totalOfficers = await CountActiveUsersInRoleAsync("DepartmentOfficer");
+        int totalWorkers = await CountActiveUsersInRoleAsync("FieldWorker");
 
-        int totalCitizens = citizens.Count(u => u.IsActive);
-        int totalOfficers = officers.Count(u => u.IsActive);
-        int totalWorkers = workers.Count(u => u.IsActive);
-
-        int totalDepartments = await _context.Departments.CountAsync(d => d.IsActive);
+        int totalDepartments = await _context.Departments.AsNoTracking().CountAsync(d => d.IsActive);
 
         // 2. Issue counts
         var issuesQuery = _context.Issues.AsNoTracking();
@@ -192,7 +188,6 @@ public class DashboardService : IDashboardService
 
         // 3. Category Breakdown
         var categoryGrouped = await issuesQuery
-            .Include(i => i.Category)
             .GroupBy(i => i.Category.Name)
             .Select(g => new CategoryStatDto
             {
@@ -229,6 +224,16 @@ public class DashboardService : IDashboardService
             StatusDistribution = statusGrouped,
             MonthlyIssueTrends = monthlyTrends
         };
+    }
+
+    private Task<int> CountActiveUsersInRoleAsync(string roleName)
+    {
+        return (from userRole in _context.UserRoles.AsNoTracking()
+                join role in _context.Roles.AsNoTracking() on userRole.RoleId equals role.Id
+                join user in _context.Users.AsNoTracking() on userRole.UserId equals user.Id
+                where role.Name == roleName && user.IsActive
+                select userRole.UserId)
+            .CountAsync();
     }
 
     private async Task<List<MonthlyTrendDto>> Get12MonthTrendsAsync(int? departmentId = null)

@@ -33,17 +33,13 @@ public class IssueService : IIssueService
         string? currentUserId = null)
     {
         var query = _context.Issues
-            .Include(i => i.Category)
-            .Include(i => i.Citizen)
-            .Include(i => i.Department)
-            .Include(i => i.AssignedWorker)
-            .Include(i => i.Images)
-            .Include(i => i.Votes)
+            .AsNoTracking()
             .AsQueryable();
 
         if (!string.IsNullOrWhiteSpace(category))
         {
-            query = query.Where(i => i.Category.Name.ToLower() == category.ToLower() || i.Category.Id.ToString() == category);
+            var catLower = category.ToLower();
+            query = query.Where(i => i.Category.Name.ToLower() == catLower || i.CategoryId.ToString() == category);
         }
 
         if (status.HasValue)
@@ -66,13 +62,14 @@ public class IssueService : IIssueService
                 i.Address.ToLower().Contains(term));
         }
 
-        var issues = await query.OrderByDescending(i => i.CreatedAt).ToListAsync();
-        return issues.Select(i => MapToDto(i, currentUserId));
+        return await ProjectIssueSummariesAsync(query.OrderByDescending(i => i.CreatedAt), currentUserId);
     }
 
     public async Task<IssueDto?> GetIssueByIdAsync(Guid id, string? currentUserId = null)
     {
         var issue = await _context.Issues
+            .AsNoTracking()
+            .AsSplitQuery()
             .Include(i => i.Category)
             .Include(i => i.Citizen)
             .Include(i => i.Department)
@@ -90,19 +87,48 @@ public class IssueService : IIssueService
 
     public async Task<IEnumerable<IssueDto>> GetCitizenIssuesAsync(string citizenId)
     {
-        var issues = await _context.Issues
-            .Include(i => i.Category)
-            .Include(i => i.Citizen)
-            .Include(i => i.Department)
-            .Include(i => i.AssignedWorker)
-            .Include(i => i.Images)
-            .Include(i => i.Votes)
-            .Include(i => i.Feedback)
+        var query = _context.Issues
+            .AsNoTracking()
             .Where(i => i.CitizenId == citizenId)
-            .OrderByDescending(i => i.CreatedAt)
-            .ToListAsync();
+            .OrderByDescending(i => i.CreatedAt);
 
-        return issues.Select(i => MapToDto(i, citizenId));
+        return await ProjectIssueSummariesAsync(query, citizenId);
+    }
+
+    private static async Task<List<IssueDto>> ProjectIssueSummariesAsync(IQueryable<Issue> query, string? currentUserId)
+    {
+        return await query
+            .Select(i => new IssueDto
+            {
+                Id = i.Id,
+                TrackingNumber = i.TrackingNumber,
+                Title = i.Title,
+                Description = i.Description,
+                Category = i.Category != null ? i.Category.Name : "General",
+                CategoryId = i.CategoryId,
+                Status = i.Status,
+                Priority = i.Priority,
+                Latitude = i.Latitude,
+                Longitude = i.Longitude,
+                Address = i.Address,
+                Landmark = i.Landmark,
+                CitizenId = i.CitizenId,
+                CitizenName = i.Citizen != null ? i.Citizen.FullName : "Citizen",
+                CitizenEmail = i.Citizen != null ? (i.Citizen.Email ?? string.Empty) : string.Empty,
+                DepartmentId = i.DepartmentId,
+                DepartmentName = i.Department != null ? i.Department.Name : null,
+                AssignedWorkerId = i.AssignedWorkerId,
+                AssignedWorkerName = i.AssignedWorker != null ? i.AssignedWorker.FullName : null,
+                RejectionReason = i.RejectionReason,
+                UpvotesCount = i.Votes.Count,
+                HasUpvoted = !string.IsNullOrEmpty(currentUserId) && i.Votes.Any(v => v.CitizenId == currentUserId),
+                FeedbackRating = i.Feedback != null ? i.Feedback.Rating : (int?)null,
+                Images = i.Images.Select(img => img.ImagePath).ToList(),
+                CreatedAt = i.CreatedAt,
+                UpdatedAt = i.UpdatedAt,
+                ResolvedAt = i.ResolvedAt
+            })
+            .ToListAsync();
     }
 
     public async Task<IssueDto> CreateIssueAsync(string citizenId, CreateIssueDto dto)
