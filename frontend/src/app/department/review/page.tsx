@@ -27,6 +27,7 @@ function ComplaintReviewInner() {
   const [issue, setIssue] = useState<IssueDto | null>(null);
   const [workers, setWorkers] = useState<FieldWorker[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   const [priority, setPriority] = useState<IssuePriority>('Medium');
@@ -35,13 +36,17 @@ function ComplaintReviewInner() {
   const [rejectionReason, setRejectionReason] = useState('');
 
   useEffect(() => {
+    let active = true;
     async function loadReviewData() {
       try {
         setLoading(true);
+        setError(null);
         const [incoming, workerList] = await Promise.all([
           departmentService.getIncomingDepartmentIssues(),
           workerService.getWorkers(currentUser?.departmentId),
         ]);
+
+        if (!active) return;
 
         let target: IssueDto | undefined = incoming.find(
           (i) => i.id === issueId || i.trackingNumber === issueId
@@ -53,9 +58,13 @@ function ComplaintReviewInner() {
           target = incoming[0];
         }
 
+        if (!active) return;
+
         if (target) {
           setIssue(target);
           setPriority(target.priority);
+        } else {
+          setIssue(null);
         }
 
         setWorkers(workerList);
@@ -63,13 +72,19 @@ function ComplaintReviewInner() {
           setSelectedWorkerId(workerList[0].id);
         }
       } catch (err: any) {
-        showToast(err?.response?.data?.message || 'Unable to load complaint review data.', 'error');
+        if (!active) return;
+        const msg = err?.response?.data?.message || 'Unable to load complaint review data.';
+        setError(msg);
+        showToast(msg, 'error');
       } finally {
-        setLoading(false);
+        if (active) setLoading(false);
       }
     }
 
     loadReviewData();
+    return () => {
+      active = false;
+    };
   }, [issueId, currentUser?.departmentId, showToast]);
 
   const handleAccept = async () => {
@@ -125,7 +140,7 @@ function ComplaintReviewInner() {
     return <LoadingSpinner label="Loading Review Workspace..." />;
   }
 
-  if (!issue) {
+  if (error || !issue) {
     return (
       <div className="space-y-4">
         <Link
@@ -135,8 +150,8 @@ function ComplaintReviewInner() {
           <ArrowLeft className="w-4 h-4" /> Back to Queue
         </Link>
         <EmptyState
-          title="No Complaint Selected"
-          description="Select a complaint from Incoming Complaints to review and assign a field worker."
+          title={error ? 'Unable to Load Complaint' : 'No Complaint Selected'}
+          description={error || 'Select a complaint from Incoming Complaints to review and assign a field worker.'}
         />
       </div>
     );

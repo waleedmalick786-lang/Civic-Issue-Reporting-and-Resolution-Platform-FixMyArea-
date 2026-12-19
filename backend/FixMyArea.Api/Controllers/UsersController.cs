@@ -18,16 +18,35 @@ public class UsersController : ControllerBase
     }
 
     /// <summary>
-    /// GET /api/users (SuperAdmin Only)
+    /// GET /api/users (SuperAdmin, or DepartmentOfficer scoped to own department's active FieldWorkers)
     /// </summary>
     [HttpGet]
-    [Authorize(Roles = "SuperAdmin")]
+    [Authorize(Roles = "SuperAdmin,DepartmentOfficer")]
     [ProducesResponseType(typeof(IEnumerable<UserDetailDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> GetUsers(
         [FromQuery] string? role,
         [FromQuery] int? departmentId,
         [FromQuery] bool includeInactive = false)
     {
+        if (!User.IsInRole("SuperAdmin"))
+        {
+            var deptClaim = User.FindFirstValue("DepartmentId");
+            if (!int.TryParse(deptClaim, out var officerDeptId))
+            {
+                return Forbid();
+            }
+
+            if (!string.IsNullOrEmpty(role) && !role.Equals("FieldWorker", StringComparison.OrdinalIgnoreCase))
+            {
+                return Forbid();
+            }
+
+            role = "FieldWorker";
+            departmentId = officerDeptId;
+            includeInactive = false;
+        }
+
         var users = await _userService.GetUsersAsync(role, departmentId, includeInactive);
         return Ok(users);
     }
