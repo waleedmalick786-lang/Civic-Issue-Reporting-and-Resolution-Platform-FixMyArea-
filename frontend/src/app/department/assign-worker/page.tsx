@@ -2,64 +2,92 @@
 
 import React, { useState, useEffect, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
+import Link from 'next/link';
+import { useAuth } from '@/context/AuthContext';
 import { departmentService } from '@/services/departmentService';
 import { workerService } from '@/services/workerService';
-import { issueService } from '@/services/issueService';
-import { useIssues } from '@/context/IssueContext';
 import { useToast } from '@/context/ToastContext';
 import { Button, Select, Input } from '@/components/forms/FormControls';
 import { LoadingSpinner, EmptyState } from '@/components/common/EmptyState';
 import { UserPlus, ArrowLeft } from 'lucide-react';
 import { IssuePriority, FieldWorker, Issue } from '@/types';
-import Link from 'next/link';
+
+function getInitials(name: string): string {
+  return (
+    name
+      .split(' ')
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((n) => n[0]?.toUpperCase() || '')
+      .join('') || 'FW'
+  );
+}
 
 function AssignWorkerInner() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const queryIssueId = searchParams?.get('issueId');
+  const queryIssueId = searchParams?.get('issueId') || searchParams?.get('id');
 
-  const { issues: contextIssues, assignWorkerToIssue: assignContextWorker } = useIssues();
+  const { currentUser } = useAuth();
   const { showToast } = useToast();
 
   const [issuesList, setIssuesList] = useState<Issue[]>([]);
   const [workersList, setWorkersList] = useState<FieldWorker[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   const [selectedIssueId, setSelectedIssueId] = useState('');
   const [selectedWorkerId, setSelectedWorkerId] = useState('');
   const [priority, setPriority] = useState<IssuePriority>('High');
-  const [targetDeadline, setTargetDeadline] = useState('2026-03-05');
+  const [targetDeadline, setTargetDeadline] = useState('2026-12-31');
   const [dispatching, setDispatching] = useState(false);
 
   useEffect(() => {
+    let active = true;
     async function loadData() {
       try {
         setLoading(true);
+        setError(null);
         const [issuesData, workersData] = await Promise.all([
-          issueService.getIssues(),
-          workerService.getWorkers(),
+          departmentService.getIncomingDepartmentIssues(),
+          workerService.getWorkers(currentUser?.departmentId),
         ]);
+
+        if (!active) return;
 
         setIssuesList(issuesData);
         setWorkersList(workersData);
 
-        const initialIssueId = queryIssueId || (issuesData[0]?.id ?? '');
-        setSelectedIssueId(initialIssueId);
+        const matchedIssue = queryIssueId
+          ? issuesData.find((i) => i.id === queryIssueId || i.trackingNumber === queryIssueId)
+          : issuesData[0];
+
+        if (matchedIssue) {
+          setSelectedIssueId(matchedIssue.id);
+          setPriority(matchedIssue.priority);
+        } else if (issuesData.length > 0) {
+          setSelectedIssueId(issuesData[0].id);
+          setPriority(issuesData[0].priority);
+        }
+
         if (workersData.length > 0) {
           setSelectedWorkerId(workersData[0].id);
         }
-      } catch {
-        setIssuesList(contextIssues);
-        if (contextIssues.length > 0) {
-          setSelectedIssueId(queryIssueId || contextIssues[0].id);
-        }
+      } catch (err: any) {
+        if (!active) return;
+        const msg = err?.response?.data?.message || 'Unable to load department complaints or field workers.';
+        setError(msg);
+        showToast(msg, 'error');
       } finally {
-        setLoading(false);
+        if (active) setLoading(false);
       }
     }
 
     loadData();
-  }, [queryIssueId, contextIssues]);
+    return () => {
+      active = false;
+    };
+  }, [queryIssueId, currentUser?.departmentId, showToast]);
 
   const handleDispatch = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -83,10 +111,8 @@ function AssignWorkerInner() {
 
       showToast(`Task ${targetIssue?.trackingNumber || selectedIssueId} assigned to ${targetWorker?.name || 'Worker'}!`, 'success');
       router.push('/department/incoming-complaints');
-    } catch {
-      assignContextWorker(selectedIssueId, selectedWorkerId, targetWorker?.name || 'Worker', priority);
-      showToast(`Task assigned to ${targetWorker?.name || 'Worker'}.`, 'success');
-      router.push('/department/incoming-complaints');
+    } catch (err: any) {
+      showToast(err?.response?.data?.message || 'Failed to dispatch task to field worker.', 'error');
     } finally {
       setDispatching(false);
     }
@@ -94,6 +120,37 @@ function AssignWorkerInner() {
 
   if (loading) {
     return <LoadingSpinner label="Loading Dispatch Data..." />;
+  }
+
+  if (error) {
+    return (
+      <div className="max-w-4xl mx-auto space-y-6">
+        <Link
+          href="/department/incoming-complaints"
+          className="inline-flex items-center gap-2 text-xs font-bold text-slate-600 hover:text-slate-900 transition-colors"
+        >
+          <ArrowLeft className="w-4 h-4" /> Back to Queue
+        </Link>
+        <EmptyState title="Unable to Load Dispatch Data" description={error} />
+      </div>
+    );
+  }
+
+  if (issuesList.length === 0) {
+    return (
+      <div className="max-w-4xl mx-auto space-y-6">
+        <Link
+          href="/department/incoming-complaints"
+          className="inline-flex items-center gap-2 text-xs font-bold text-slate-600 hover:text-slate-900 transition-colors"
+        >
+          <ArrowLeft className="w-4 h-4" /> Back to Queue
+        </Link>
+        <EmptyState
+          title="No Department Complaints Available"
+          description="There are currently no complaints assigned to your department."
+        />
+      </div>
+    );
   }
 
   return (
@@ -147,14 +204,20 @@ function AssignWorkerInner() {
                     key={worker.id}
                     onClick={() => setSelectedWorkerId(worker.id)}
                     className={`p-4 rounded-2xl border-2 cursor-pointer transition-all ${
-                      selected ? 'border-slate-900 bg-slate-100/80 font-bold' : 'border-slate-200 hover:border-slate-300 bg-white'
+                      selected ? 'border-[#D98A3C] bg-slate-100/80 font-bold' : 'border-slate-200 hover:border-slate-300 bg-white'
                     }`}
                   >
                     <div className="flex items-center gap-3 mb-2">
-                      <img src={worker.avatar || 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150'} alt={worker.name} className="w-10 h-10 rounded-full object-cover border border-slate-200" />
-                      <div>
-                        <h4 className="font-bold text-slate-900 text-sm">{worker.name}</h4>
-                        <span className="text-[10px] font-bold text-slate-700">{worker.status}</span>
+                      {worker.avatar ? (
+                        <img src={worker.avatar} alt={worker.name} className="w-10 h-10 rounded-full object-cover border border-slate-200" />
+                      ) : (
+                        <div className="w-10 h-10 rounded-full bg-[#202328] text-[#D98A3C] border border-[#2E323A] flex items-center justify-center text-xs font-bold shrink-0">
+                          {getInitials(worker.name)}
+                        </div>
+                      )}
+                      <div className="min-w-0">
+                        <h4 className="font-bold text-slate-900 text-sm truncate">{worker.name}</h4>
+                        <span className="text-[10px] font-bold text-slate-500">{worker.status}</span>
                       </div>
                     </div>
                     <div className="text-xs text-slate-500 pt-2 border-t border-slate-100 flex justify-between">
@@ -176,7 +239,14 @@ function AssignWorkerInner() {
           required
         />
 
-        <Button type="submit" variant="primary" className="w-full h-12 text-base font-bold" isLoading={dispatching} icon={<UserPlus className="w-5 h-5" />}>
+        <Button
+          type="submit"
+          variant="primary"
+          className="w-full h-12 text-base font-bold"
+          isLoading={dispatching}
+          disabled={workersList.length === 0 || !selectedWorkerId}
+          icon={<UserPlus className="w-5 h-5" />}
+        >
           Dispatch Task to Field Worker
         </Button>
       </form>

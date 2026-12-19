@@ -25,6 +25,8 @@ export interface UserDetail {
   departmentId?: number;
   departmentName?: string;
   workerStatus?: string;
+  activeTasksCount?: number;
+  completedTasksCount?: number;
   isActive: boolean;
 }
 
@@ -41,8 +43,8 @@ export const workerService = {
         phone: u.phone || '',
         departmentId: String(u.departmentId || ''),
         departmentName: u.departmentName || '',
-        activeTasksCount: 1,
-        completedTasksCount: 5,
+        activeTasksCount: u.activeTasksCount ?? 0,
+        completedTasksCount: u.completedTasksCount ?? 0,
         status: (u.workerStatus as any) || 'Available',
       }));
     }

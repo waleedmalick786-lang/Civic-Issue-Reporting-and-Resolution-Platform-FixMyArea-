@@ -39,6 +39,21 @@ public class UserService : IUserService
         }
 
         var users = await query.ToListAsync();
+        var userIds = users.Select(u => u.Id).ToList();
+
+        // Compute real active and completed task counts in a single grouped query
+        var taskCounts = await _context.Issues
+            .AsNoTracking()
+            .Where(i => i.AssignedWorkerId != null && userIds.Contains(i.AssignedWorkerId))
+            .GroupBy(i => i.AssignedWorkerId!)
+            .Select(g => new
+            {
+                WorkerId = g.Key,
+                ActiveCount = g.Count(i => i.Status == IssueStatus.Assigned || i.Status == IssueStatus.InProgress),
+                CompletedCount = g.Count(i => i.Status == IssueStatus.Resolved || i.Status == IssueStatus.Closed)
+            })
+            .ToDictionaryAsync(x => x.WorkerId);
+
         var dtos = new List<UserDetailDto>();
 
         foreach (var user in users)
@@ -48,7 +63,8 @@ public class UserService : IUserService
 
             if (string.IsNullOrEmpty(role) || primaryRole.Equals(role, StringComparison.OrdinalIgnoreCase))
             {
-                dtos.Add(MapToDetailDto(user, primaryRole));
+                taskCounts.TryGetValue(user.Id, out var counts);
+                dtos.Add(MapToDetailDto(user, primaryRole, null, counts?.ActiveCount ?? 0, counts?.CompletedCount ?? 0));
             }
         }
 
@@ -195,7 +211,12 @@ public class UserService : IUserService
         return true;
     }
 
-    private static UserDetailDto MapToDetailDto(ApplicationUser user, string role, string? departmentName = null)
+    private static UserDetailDto MapToDetailDto(
+        ApplicationUser user,
+        string role,
+        string? departmentName = null,
+        int activeTasksCount = 0,
+        int completedTasksCount = 0)
     {
         return new UserDetailDto
         {
@@ -208,6 +229,8 @@ public class UserService : IUserService
             DepartmentId = user.DepartmentId,
             DepartmentName = departmentName ?? user.Department?.Name,
             WorkerStatus = user.WorkerStatus,
+            ActiveTasksCount = activeTasksCount,
+            CompletedTasksCount = completedTasksCount,
             IsActive = user.IsActive,
             CreatedAt = user.CreatedAt
         };

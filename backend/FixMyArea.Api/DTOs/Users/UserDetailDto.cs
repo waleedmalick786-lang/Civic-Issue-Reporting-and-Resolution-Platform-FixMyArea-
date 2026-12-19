@@ -13,6 +13,8 @@ public class UserDetailDto
     public int? DepartmentId { get; set; }
     public string? DepartmentName { get; set; }
     public WorkerStatus? WorkerStatus { get; set; }
+    public int ActiveTasksCount { get; set; }
+    public int CompletedTasksCount { get; set; }
     public bool IsActive { get; set; }
     public DateTime CreatedAt { get; set; }
 }
