@@ -10,7 +10,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
   return (
     <RoleGuard requiredRole="SuperAdmin">
-      <div className="min-h-screen flex bg-slate-50">
+      <div className="min-h-screen flex bg-transparent">
         <DashboardSidebar
           role="SuperAdmin"
           isMobileOpen={mobileSidebarOpen}

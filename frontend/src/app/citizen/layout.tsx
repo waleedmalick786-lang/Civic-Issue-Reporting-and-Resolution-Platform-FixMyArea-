@@ -10,7 +10,7 @@ export default function CitizenLayout({ children }: { children: React.ReactNode 
 
   return (
     <RoleGuard requiredRole="Citizen">
-      <div className="min-h-screen flex bg-slate-50">
+      <div className="min-h-screen flex bg-transparent">
         <DashboardSidebar
           role="Citizen"
           isMobileOpen={mobileSidebarOpen}

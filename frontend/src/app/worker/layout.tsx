@@ -10,7 +10,7 @@ export default function WorkerLayout({ children }: { children: React.ReactNode }
 
   return (
     <RoleGuard requiredRole="FieldWorker">
-      <div className="min-h-screen flex bg-slate-50">
+      <div className="min-h-screen flex bg-transparent">
         <DashboardSidebar
           role="FieldWorker"
           isMobileOpen={mobileSidebarOpen}

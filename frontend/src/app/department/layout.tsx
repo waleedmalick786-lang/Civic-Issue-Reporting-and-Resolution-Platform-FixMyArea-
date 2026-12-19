@@ -10,7 +10,7 @@ export default function DepartmentLayout({ children }: { children: React.ReactNo
 
   return (
     <RoleGuard requiredRole="DepartmentOfficer">
-      <div className="min-h-screen flex bg-slate-50">
+      <div className="min-h-screen flex bg-transparent">
         <DashboardSidebar
           role="DepartmentOfficer"
           isMobileOpen={mobileSidebarOpen}

@@ -157,6 +157,41 @@ body {
   animation: popUpSpring 520ms cubic-bezier(0.22, 1, 0.36, 1) 240ms both;
 }
 
+/* Ambient drifting aura behind global mesh */
+@keyframes driftSlowAmber {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(6vw, 4vh, 0) scale(1.08); }
+}
+
+@keyframes driftSlowCrimson {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(-5vw, -5vh, 0) scale(1.1); }
+}
+
+.ambient-orb-amber {
+  position: absolute;
+  top: -14rem;
+  left: -10rem;
+  width: 36rem;
+  height: 36rem;
+  border-radius: 9999px;
+  background: radial-gradient(circle, rgba(217, 138, 60, 0.12) 0%, rgba(217, 138, 60, 0) 70%);
+  filter: blur(42px);
+  animation: driftSlowAmber 22s ease-in-out infinite;
+}
+
+.ambient-orb-crimson {
+  position: absolute;
+  bottom: -14rem;
+  right: -10rem;
+  width: 34rem;
+  height: 34rem;
+  border-radius: 9999px;
+  background: radial-gradient(circle, rgba(201, 59, 59, 0.1) 0%, rgba(201, 59, 59, 0) 70%);
+  filter: blur(46px);
+  animation: driftSlowCrimson 26s ease-in-out infinite;
+}
+
 /* Respect reduced-motion accessibility preference */
 @media (prefers-reduced-motion: reduce) {
   .animate-fade-in,
@@ -165,7 +200,9 @@ body {
   .animate-pop-up,
   .animate-pop-up-1,
   .animate-pop-up-2,
-  .animate-pop-up-3 {
+  .animate-pop-up-3,
+  .ambient-orb-amber,
+  .ambient-orb-crimson {
     animation: none !important;
   }
 

@@ -60,7 +60,7 @@ export default function LandingPage() {
   return (
     <div className="space-y-20 pb-16">
       {/* HERO SECTION */}
-      <section className="relative overflow-hidden bg-[#111316] text-[#F2F0EC] pt-16 pb-24 px-4 sm:px-6 lg:px-8 border-b border-[#262930]">
+      <section className="relative overflow-hidden bg-[#111316]/75 backdrop-blur-[1.5px] text-[#F2F0EC] pt-16 pb-24 px-4 sm:px-6 lg:px-8 border-b border-[#262930]">
         {/* Subtle Warm Amber & Crimson Ambient Glow */}
         <div className="pointer-events-none absolute -top-24 -left-24 w-96 h-96 rounded-full bg-[#C93B3B]/10 blur-3xl" />
         <div className="pointer-events-none absolute -bottom-24 right-0 w-[28rem] h-[28rem] rounded-full bg-[#D98A3C]/10 blur-3xl" />
