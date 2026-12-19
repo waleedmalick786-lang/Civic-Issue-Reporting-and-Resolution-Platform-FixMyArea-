@@ -44,7 +44,7 @@ public class DepartmentWorkflowService : IDepartmentWorkflowService
             .Include(i => i.Votes)
             .AsQueryable();
 
-        // If DepartmentOfficer, restrict to officer's department or unassigned issues
+        // If DepartmentOfficer, strictly restrict to officer's assigned DepartmentId
         if (!isSuperAdmin)
         {
             if (!officer.DepartmentId.HasValue)
@@ -52,7 +52,7 @@ public class DepartmentWorkflowService : IDepartmentWorkflowService
                 throw new InvalidOperationException("Department officer is not assigned to any municipal department.");
             }
 
-            query = query.Where(i => i.DepartmentId == officer.DepartmentId.Value || i.DepartmentId == null);
+            query = query.Where(i => i.DepartmentId == officer.DepartmentId.Value);
         }
 
         var issues = await query.OrderByDescending(i => i.CreatedAt).ToListAsync();
@@ -305,9 +305,9 @@ public class DepartmentWorkflowService : IDepartmentWorkflowService
             throw new UnauthorizedAccessException("Department officer is not assigned to any municipal department.");
         }
 
-        if (issue.DepartmentId.HasValue && issue.DepartmentId != officer.DepartmentId)
+        if (!issue.DepartmentId.HasValue || issue.DepartmentId.Value != officer.DepartmentId.Value)
         {
-            throw new UnauthorizedAccessException("You are not authorized to manage complaints belonging to another department.");
+            throw new UnauthorizedAccessException("You are not authorized to manage complaints that are not assigned to your department.");
         }
     }
 

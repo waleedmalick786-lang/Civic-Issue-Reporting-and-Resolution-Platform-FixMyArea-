@@ -145,6 +145,8 @@ public class IssueService : IIssueService
             }
         }
 
+        var matchedDepartmentId = await ResolveDepartmentIdForCategoryAsync(category.Name);
+
         // Concurrency Protection: Bounded retry loop handling SQL Server unique constraint collisions across processes
         int maxRetries = 5;
         for (int attempt = 1; attempt <= maxRetries; attempt++)
@@ -157,6 +159,7 @@ public class IssueService : IIssueService
                 Title = dto.Title,
                 Description = dto.Description,
                 CategoryId = dto.CategoryId,
+                DepartmentId = matchedDepartmentId,
                 Status = IssueStatus.Pending,
                 Priority = IssuePriority.Medium,
                 Latitude = dto.Latitude,
@@ -309,5 +312,35 @@ public class IssueService : IIssueService
             UpdatedAt = issue.UpdatedAt,
             ResolvedAt = issue.ResolvedAt
         };
+    }
+
+    private async Task<int?> ResolveDepartmentIdForCategoryAsync(string categoryName)
+    {
+        if (string.IsNullOrWhiteSpace(categoryName)) return null;
+
+        var stopWords = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "and", "the", "for", "with" };
+        var keywords = categoryName
+            .Split(new[] { ' ', '&', ',', '/', '-', '_' }, StringSplitOptions.RemoveEmptyEntries)
+            .Where(w => w.Length >= 3 && !stopWords.Contains(w))
+            .ToList();
+
+        if (keywords.Count == 0) return null;
+
+        var activeDepts = await _context.Departments
+            .AsNoTracking()
+            .Where(d => d.IsActive)
+            .OrderBy(d => d.Id)
+            .Select(d => new { d.Id, d.Name, d.Code })
+            .ToListAsync();
+
+        foreach (var kw in keywords)
+        {
+            var match = activeDepts.FirstOrDefault(d =>
+                d.Name.Contains(kw, StringComparison.OrdinalIgnoreCase) ||
+                d.Code.Contains(kw, StringComparison.OrdinalIgnoreCase));
+            if (match != null) return match.Id;
+        }
+
+        return null;
     }
 }

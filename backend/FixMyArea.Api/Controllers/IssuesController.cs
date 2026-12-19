@@ -50,6 +50,16 @@ public class IssuesController : ControllerBase
         {
             return NotFound(new { message = $"Issue with ID '{id}' not found." });
         }
+
+        if (User.IsInRole("DepartmentOfficer") && !User.IsInRole("SuperAdmin"))
+        {
+            var deptClaim = User.FindFirstValue("DepartmentId");
+            if (!int.TryParse(deptClaim, out var officerDeptId) || issue.DepartmentId != officerDeptId)
+            {
+                return Forbid();
+            }
+        }
+
         return Ok(issue);
     }
 

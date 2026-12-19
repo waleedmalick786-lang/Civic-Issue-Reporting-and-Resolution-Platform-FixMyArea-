@@ -66,7 +66,7 @@ public class DashboardService : IDashboardService
 
         var baseQuery = _context.Issues
             .AsNoTracking()
-            .Where(i => i.DepartmentId == deptId || (deptId.HasValue && i.DepartmentId == null));
+            .Where(i => deptId.HasValue && i.DepartmentId == deptId.Value);
 
         var total = await baseQuery.CountAsync();
         var incoming = await baseQuery.CountAsync(i => i.Status == IssueStatus.Pending);
