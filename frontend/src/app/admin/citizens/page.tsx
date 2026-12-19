@@ -20,7 +20,7 @@ export default function ManageCitizensPage() {
     async function loadCitizens() {
       try {
         setLoading(true);
-        const data = await userService.getUsers('Citizen');
+        const data = await userService.getUsers('Citizen', undefined, true);
         setUsers(data);
       } catch (err: any) {
         showToast(err?.response?.data?.message || 'Unable to load citizens.', 'error');

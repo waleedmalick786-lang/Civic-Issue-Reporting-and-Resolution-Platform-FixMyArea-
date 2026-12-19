@@ -1,7 +1,9 @@
+using System.Security.Claims;
 using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.IdentityModel.Tokens;
 using FixMyArea.Api.Data;
 using FixMyArea.Api.Helpers;
@@ -78,7 +80,7 @@ builder.Services.AddAuthentication(options =>
         IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtSettings.Secret))
     };
 
-    // Extract access_token query parameter for SignalR connections
+    // Extract access_token query parameter for SignalR connections & enforce active account status
     options.Events = new JwtBearerEvents
     {
         OnMessageReceived = context =>
@@ -90,9 +92,40 @@ builder.Services.AddAuthentication(options =>
                 context.Token = accessToken;
             }
             return Task.CompletedTask;
+        },
+        OnTokenValidated = async context =>
+        {
+            var userId = context.Principal?.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (string.IsNullOrEmpty(userId))
+            {
+                context.Fail("Invalid user identifier claim.");
+                return;
+            }
+
+            var cache = context.HttpContext.RequestServices.GetRequiredService<IMemoryCache>();
+            var cacheKey = $"user_active_{userId}";
+            if (!cache.TryGetValue(cacheKey, out bool isActive))
+            {
+                var dbContext = context.HttpContext.RequestServices.GetRequiredService<ApplicationDbContext>();
+                var activeState = await dbContext.Users
+                    .AsNoTracking()
+                    .Where(u => u.Id == userId)
+                    .Select(u => (bool?)u.IsActive)
+                    .FirstOrDefaultAsync();
+
+                isActive = activeState == true;
+                cache.Set(cacheKey, isActive, TimeSpan.FromMinutes(2));
+            }
+
+            if (!isActive)
+            {
+                context.Fail("Account is suspended or inactive.");
+            }
         }
     };
 });
+
+builder.Services.AddMemoryCache();
 
 // Register Application Services
 builder.Services.AddScoped<IAuthService, AuthService>();

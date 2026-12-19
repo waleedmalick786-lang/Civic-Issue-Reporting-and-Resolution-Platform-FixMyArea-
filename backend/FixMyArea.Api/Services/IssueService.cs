@@ -109,6 +109,10 @@ public class IssueService : IIssueService
         {
             throw new KeyNotFoundException("Citizen account not found.");
         }
+        if (!citizen.IsActive)
+        {
+            throw new UnauthorizedAccessException("Account is suspended or inactive.");
+        }
 
         var category = await _context.IssueCategories.FindAsync(dto.CategoryId);
         if (category == null || !category.IsActive)

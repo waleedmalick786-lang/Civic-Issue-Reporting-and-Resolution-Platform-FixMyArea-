@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
 using FixMyArea.Api.Data;
 using FixMyArea.Api.DTOs.Users;
 using FixMyArea.Api.Enums;
@@ -12,11 +13,13 @@ public class UserService : IUserService
 {
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly ApplicationDbContext _context;
+    private readonly IMemoryCache _cache;
 
-    public UserService(UserManager<ApplicationUser> userManager, ApplicationDbContext context)
+    public UserService(UserManager<ApplicationUser> userManager, ApplicationDbContext context, IMemoryCache cache)
     {
         _userManager = userManager;
         _context = context;
+        _cache = cache;
     }
 
     public async Task<IEnumerable<UserDetailDto>> GetUsersAsync(string? role = null, int? departmentId = null, bool includeInactive = false)
@@ -188,6 +191,7 @@ public class UserService : IUserService
 
         user.IsActive = isActive;
         await _userManager.UpdateAsync(user);
+        _cache.Set($"user_active_{userId}", isActive, TimeSpan.FromMinutes(2));
         return true;
     }
 

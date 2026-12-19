@@ -31,9 +31,9 @@ export interface AppointWorkerInput {
 }
 
 export const userService = {
-  async getUsers(role?: string, departmentId?: number): Promise<AdminUserItem[]> {
+  async getUsers(role?: string, departmentId?: number, includeInactive = false): Promise<AdminUserItem[]> {
     const response = await apiClient.get<AdminUserItem[]>('/users', {
-      params: { role, departmentId },
+      params: { role, departmentId, includeInactive },
     });
     return response.data;
   },
