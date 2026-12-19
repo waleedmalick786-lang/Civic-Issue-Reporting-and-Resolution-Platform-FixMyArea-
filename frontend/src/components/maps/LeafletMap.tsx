@@ -17,6 +17,9 @@ interface LeafletMapProps {
   issues?: Issue[];
   selectedLocation?: { lat: number; lng: number };
   onSelectLocation?: (lat: number, lng: number) => void;
+  userLocation?: { lat: number; lng: number } | null;
+  radiusKm?: number;
+  issueDetailBasePath?: string;
   height?: string;
   zoom?: number;
 }
