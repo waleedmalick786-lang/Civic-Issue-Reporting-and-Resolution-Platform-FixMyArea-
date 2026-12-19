@@ -217,6 +217,7 @@ public class WorkerWorkflowService : IWorkerWorkflowService
             .Include(i => i.AssignedWorker)
             .Include(i => i.Images)
             .Include(i => i.Votes)
+            .Include(i => i.Feedback)
             .Where(i => i.AssignedWorkerId == workerUserId && (i.Status == IssueStatus.Resolved || i.Status == IssueStatus.Closed))
             .OrderByDescending(i => i.ResolvedAt ?? i.UpdatedAt)
             .ToListAsync();
@@ -290,6 +291,7 @@ public class WorkerWorkflowService : IWorkerWorkflowService
             RejectionReason = issue.RejectionReason,
             UpvotesCount = issue.Votes?.Count ?? 0,
             HasUpvoted = !string.IsNullOrEmpty(currentUserId) && (issue.Votes?.Any(v => v.CitizenId == currentUserId) ?? false),
+            FeedbackRating = issue.Feedback?.Rating,
             Images = issue.Images?.Select(img => img.ImagePath).ToList() ?? new List<string>(),
             CreatedAt = issue.CreatedAt,
             UpdatedAt = issue.UpdatedAt,

@@ -2,51 +2,70 @@
 
 import React, { useState, useEffect } from 'react';
 import { workerService } from '@/services/workerService';
-import { useIssues } from '@/context/IssueContext';
 import { DataTable } from '@/components/tables/DataTable';
 import { StatusBadge } from '@/components/common/StatusBadge';
 import { LoadingSpinner, EmptyState } from '@/components/common/EmptyState';
+import { useToast } from '@/context/ToastContext';
 import { Star } from 'lucide-react';
 import { Issue } from '@/types';
 
 export default function WorkerHistoryPage() {
-  const { issues: contextIssues } = useIssues();
+  const { showToast } = useToast();
   const [history, setHistory] = useState<Issue[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    let active = true;
     async function loadHistory() {
       try {
         setLoading(true);
+        setError(null);
         const data = await workerService.getWorkerHistory();
-        setHistory(data as any);
-      } catch {
-        setHistory(contextIssues.filter((i) => i.status === 'Resolved') as any);
+        if (active) setHistory(data as any);
+      } catch (err: any) {
+        if (!active) return;
+        const msg = err?.response?.data?.message || 'Unable to load completion history.';
+        setError(msg);
+        showToast(msg, 'error');
       } finally {
-        setLoading(false);
+        if (active) setLoading(false);
       }
     }
 
     loadHistory();
-  }, [contextIssues]);
+    return () => {
+      active = false;
+    };
+  }, [showToast]);
 
   const columns = [
     { header: 'Task #', accessorKey: 'trackingNumber' as const },
     { header: 'Title', accessorKey: 'title' as const },
     { header: 'Category', accessorKey: 'category' as const },
-    { header: 'Resolved Date', accessorKey: 'resolvedAt' as const },
+    {
+      header: 'Resolved Date',
+      cell: (row: Issue) => (
+        <span className="text-xs text-slate-600">
+          {row.resolvedAt ? new Date(row.resolvedAt).toLocaleDateString() : '—'}
+        </span>
+      ),
+    },
     {
       header: 'Status',
       cell: (row: Issue) => <StatusBadge status={row.status} size="sm" />,
     },
     {
       header: 'Rating',
-      cell: () => (
-        <div className="flex items-center gap-1 text-amber-500">
-          <Star className="w-3.5 h-3.5 fill-amber-400" />
-          <span className="text-xs font-bold text-slate-900">5.0</span>
-        </div>
-      ),
+      cell: (row: Issue) =>
+        row.feedbackRating != null ? (
+          <div className="flex items-center gap-1 text-amber-500">
+            <Star className="w-3.5 h-3.5 fill-amber-400" />
+            <span className="text-xs font-bold text-slate-900">{row.feedbackRating.toFixed(1)}</span>
+          </div>
+        ) : (
+          <span className="text-xs text-slate-500">No Rating</span>
+        ),
     },
   ];
 
@@ -60,6 +79,8 @@ export default function WorkerHistoryPage() {
 
       {loading ? (
         <LoadingSpinner label="Loading Completion History..." />
+      ) : error ? (
+        <EmptyState title="Unable to Load Completion History" description={error} />
       ) : history.length === 0 ? (
         <EmptyState title="No Completed Tasks Yet" description="You have not completed any field tasks yet." />
       ) : (

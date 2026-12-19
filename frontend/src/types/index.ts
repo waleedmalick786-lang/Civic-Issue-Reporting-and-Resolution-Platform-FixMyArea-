@@ -76,6 +76,7 @@ export interface Issue {
   assignedWorkerName?: string;
   upvotesCount: number;
   hasUpvoted?: boolean;
+  feedbackRating?: number | null;
   rejectionReason?: string;
   evidence?: IssueEvidence;
   timeline: IssueTimelineEvent[];

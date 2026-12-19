@@ -30,6 +30,7 @@ public class IssueDto
     public string? RejectionReason { get; set; }
     public int UpvotesCount { get; set; }
     public bool HasUpvoted { get; set; }
+    public int? FeedbackRating { get; set; }
 
     public List<string> Images { get; set; } = new();
     public DateTime CreatedAt { get; set; }
